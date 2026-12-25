@@ -8,12 +8,14 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [x] Config file (`config.yaml`) with every planned feature listed
 - [x] Launcher (`run.py`) with camera and feature files
 - [x] Launcher tests, plus depth and SLAM started with made-up images on a PC (not the Pi)
+- [x] Docker image with ROS 2 Jazzy and the camera driver, built and tested on GitHub (not the Pi)
+- [x] Settings can be changed while everything runs, for the dashboard
+- [x] Tests run automatically on GitHub
 
 ## Step 1: both cameras in ROS 2
 
-- [ ] Docker image with ROS 2 Jazzy, `camera_ros` and Raspberry Pi's libcamera
-- [ ] Pull `main` on the Pi and build the image
-- [ ] Both images arrive with depth turned off
+- [ ] Pull `main` on the Pi and run `./docker.sh build`
+- [ ] `./docker.sh run --disable depth` publishes both images
 - [ ] Left and right are not swapped
 - [ ] Turn on libcamera's software sync, if `camera_ros` allows it
 - [ ] Measure the time gap between the two cameras
@@ -75,7 +77,6 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [ ] README and setup guide
 - [ ] Choose a licence
 - [ ] How to add another camera
-- [ ] Tests run automatically on GitHub
 
 ## Dashboard (alongside the steps)
 
