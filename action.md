@@ -1,7 +1,7 @@
 # Action plan
 
 **First version:** depth map, then SLAM.
-**Status:** the config file and launcher are written. Nothing has run on the Pi yet. `todo.md` has the tasks for each step.
+**Status:** depth, SLAM, obstacle detection, 3D mapping, racing gates, QR codes, gestures, object recognition and tracking, face recognition, calibration and the dashboard are built and tested without the real camera. None of it has been checked on the Pi yet. `todo.md` has the tasks for each step, and `docs/test-day.md` is the plan for the first day of testing.
 
 ## Steps
 

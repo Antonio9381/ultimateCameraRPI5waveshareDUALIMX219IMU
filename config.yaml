@@ -1,5 +1,6 @@
-# Drone camera settings. Edit this file, then run:  python3 run.py
-# To keep one file per drone, copy it and run:      python3 run.py --config my_drone.yaml
+# Drone camera settings. Edit this file, then run:  ./docker.sh run
+# To keep one file per drone, copy it and run:      ./docker.sh run --config my_drone.yaml
+# docs/guide.md explains every setting.
 
 # Which camera is on this drone. Must match a file name in cameras/
 camera: waveshare_imx219_83
@@ -15,7 +16,7 @@ camera_params:
 mount: {x: 0.0, y: 0.0, z: 0.0, roll: 0.0, pitch: 0.0, yaw: 0.0}
 
 # Turn features on or off. A feature that is off is never started.
-# "python3 run.py --list" shows every feature and the params it accepts.
+# "./docker.sh run --list" shows every feature and the params it accepts.
 features:
   depth:
     enabled: true

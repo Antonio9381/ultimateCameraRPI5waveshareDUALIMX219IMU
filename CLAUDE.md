@@ -26,6 +26,7 @@ Items marked *(proposed)* are not decided yet.
 - `qr_codes/`: the C++ QR code node. `src/reader.cpp` finds and measures the codes and has no ROS in it.
 - `object_recognition/`: one C++ package with two nodes, because tracking follows what recognition finds. `image_recognition` finds and names objects (`src/detector.cpp`), and `object_tracking` numbers the chosen ones and picks a target (`src/tracker.cpp`). Neither of those two files has ROS in it. ONNX Runtime comes from the ROS package `onnxruntime_vendor`. Check any other version before using it, because some newer ones send usage data to Microsoft.
 - `mapping_3d/`: the C++ map node. SLAM drops old places from memory (`max_places`), so this node fetches each place's points once, keeps them, and moves them when SLAM corrects a position.
+- `gate_detection/` uses the left camera and the gate's known size, not the depth map, because it must be fast *(proposed)*. `src/detector.cpp` has no ROS in it. `gate_detection/test/test_gate_detection.py` runs the node on drawn gates.
 - `gesture_recognition/`: the C++ gesture node. `src/recognizer.cpp` runs the models and has no ROS in it. The models in `models/` are Google's, under Apache 2.0 (see `NOTICE` there), and run in ONNX Runtime.
 - `face_recognition/`: the C++ face recognition node, and `enroll`, which takes a person's photos with the camera. CMake downloads the two models while building.
 - `faces/`: one folder of photos per enrolled person. Made on each drone. Never commit it, copy it into the Docker image, or add anyone's photos to the tests.
@@ -53,10 +54,8 @@ Items marked *(proposed)* are not decided yet.
 - Depth uses `stereo_image_proc`. SLAM uses RTAB-Map.
 - ROS 2 programs on the same network see each other. Give each drone its own `ROS_DOMAIN_ID`, or their images will mix.
 
-- `gate_detection/` uses the left camera and the gate's known size, not the depth map, because it must be fast *(proposed)*. `src/detector.cpp` has no ROS in it. `gate_detection/test/test_gate_detection.py` runs the node on drawn gates.
-
 ## Working files
 
-- `docs/guide.md`: the setup guide for users. Change it in the same commit as any command, setting or default it describes.
+- `README.md`: the front page, with what works and links. `docs/guide.md`: the setup guide for users. `docs/test-day.md`: the bench test plan. Change them in the same commit as any command, setting or default they describe.
 - `action.md`: the ordered plan. `todo.md`: the checklist. `research.md`: camera and tool research.
 - Tick a task only after checking it works, on the Pi where hardware is involved.
