@@ -1,0 +1,15 @@
+# RTAB-Map. Publishes /rtabmap/odom (where the drone is) and /rtabmap/map.
+description: Position tracking and mapping
+packages: [rtabmap_launch]
+needs: [rectify]
+needs_calibration: true
+params:
+  localization: false
+  database_path: ~/.ros/rtabmap.db
+  max_sync_gap: 0.02           # seconds allowed between the left and right image
+commands:
+  slam: >-
+    ros2 launch rtabmap_launch rtabmap.launch.py stereo:=true rtabmap_viz:=false
+    frame_id:=base_link stereo_namespace:=/stereo left_image_topic:=/stereo/left/image_rect
+    approx_sync:=true approx_sync_max_interval:={max_sync_gap}
+    localization:={localization} database_path:={database_path}

@@ -1,26 +1,34 @@
 # Action plan
 
-**Status:** draft, waiting for Antonio's edits. Step 1 has not started.
+**First version:** depth map, then SLAM.
+**Status:** the config file and launcher are written. Nothing has run on the Pi yet.
 
 ## Steps
 
-1. **Get both cameras into ROS 2.** Set up the Pi, publish the left and right images, calibrate the pair, and measure how closely in time the two cameras capture.
-   - Done when: both images publish at a steady rate, a calibration is saved, and the time offset is recorded.
-2. **Build the configurable core.** Add the config file, camera profiles, feature plugins and the single launch command.
-   - Done when: changing only the config file changes which features start.
-3. **Add the first features: depth map and object tracking.**
-   - Done when: both run on the Pi from the config file, with speed and CPU use recorded.
-4. **Add SLAM, gestures and face recognition, then prepare the public release.**
+1. **Get both cameras into ROS 2 on the Pi.** Set up ROS 2, publish the left and right images, calibrate the pair, and measure how closely in time the two cameras capture.
+   - Done when: `run.py` publishes both images at a steady rate, the calibration is saved, and the time gap is recorded.
+2. **Depth map.** Run it from the config file and tune it.
+   - Done when: measured distances match a tape measure closely enough to use, with speed and CPU use recorded.
+3. **SLAM.** Run RTAB-Map from the config file, then try it with depth on.
+   - Done when: the tracked position follows a hand-carried test, with speed and CPU use recorded.
+4. **Other features and the public release.** Image recognition, object tracking, gestures and face recognition, plus the install script and docs.
    - Done when: a new user can install and launch from the docs, and a table shows which features can run together.
 
-## Open questions
+**Later:** motion sensor node for better odometry, then the processing node that publishes steering commands for the flying repo.
 
-1. What is already working (Pi setup, OS, a picture from both cameras)?
-2. Is the output only for viewing and recording, or will the drone steer from it? If it steers, which flight controller?
-3. Which feature matters most for the first version?
-4. Can the Pi be reached over SSH from the Windows computer?
+## Decided
+
+- The camera is the Waveshare IMX219-83.
+- The Pi keeps Raspberry Pi OS and runs ROS 2 in Docker.
+- This repo doesn't steer the drone yet.
+- Each camera function is its own ROS 2 node.
+
+## Not decided yet
+
+- Keep every feature on `main` and let the config choose, instead of one branch per feature. Proposed.
 
 ## Risks
 
 - **Camera sync:** poor sync would hurt depth and SLAM while the drone moves. Step 1 measures it.
-- **Pi 5 speed:** running every feature at once is not expected to be fast enough. This is an estimate until measured.
+- **Pi 5 speed:** not every feature will be fast enough together. This is an estimate until measured.
+- **Licences:** YOLO is AGPL-3 and OpenVINS is GPL-3. Keep them optional if the repo should have a permissive licence.

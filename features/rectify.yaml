@@ -1,0 +1,7 @@
+# Straightens both images using the calibration. Started automatically by features that need it.
+description: Straightened left and right images (needed by depth and slam)
+packages: [image_proc]
+needs_calibration: true
+commands:
+  rectify_left: ros2 launch image_proc image_proc.launch.py namespace:=/stereo/left
+  rectify_right: ros2 launch image_proc image_proc.launch.py namespace:=/stereo/right

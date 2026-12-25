@@ -1,0 +1,35 @@
+# Drone camera settings. Edit this file, then run:  python3 run.py
+# To keep one file per drone, copy it and run:      python3 run.py --config my_drone.yaml
+
+# Which camera is on this drone. Must match a file name in cameras/
+camera: waveshare_imx219_83
+
+# Camera settings. Anything left out uses the default from the camera's file.
+camera_params:
+  width: 640
+  height: 480
+  fps: 15
+
+# Where the camera sits on the drone, measured from the drone's centre.
+# Metres and radians. x is forward, y is left, z is up.
+mount: {x: 0.0, y: 0.0, z: 0.0, roll: 0.0, pitch: 0.0, yaw: 0.0}
+
+# Turn features on or off. A feature that is off is never started.
+# "python3 run.py --list" shows every feature and the params it accepts.
+features:
+  depth:
+    enabled: true
+    params:
+      disparity_range: 64          # higher sees closer objects but is slower (multiple of 16)
+      correlation_window_size: 15  # higher is smoother but less detailed (odd number)
+
+  slam:
+    enabled: false
+    params:
+      localization: false          # true = reuse the saved map instead of building one
+
+  # Not built yet. The launcher stops with a message if you turn these on.
+  image_recognition: {enabled: false}
+  object_tracking: {enabled: false}
+  gesture_recognition: {enabled: false}
+  face_recognition: {enabled: false}

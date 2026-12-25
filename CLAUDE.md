@@ -2,32 +2,42 @@
 
 A configurable ROS 2 camera library for drones. A user clones the repo, names their camera, picks the features they want, and launches them.
 
-**Status:** planning. No code exists yet. Items marked *(proposed)* are not confirmed by Antonio.
+Items marked *(proposed)* are not decided yet.
 
-## Target hardware
+## Commands
 
-- Raspberry Pi 5, 8 GB
-- Waveshare Binocular Camera Module, dual IMX219, 8 MP. Believed to be the IMX219-83 *(model to confirm)*
-- IMX219-83 specs from [Waveshare](https://www.waveshare.com/product/imx219-83-stereo-camera.htm): 60 mm baseline, 83° diagonal field of view, ICM20948 motion sensor. The page doesn't mention hardware sync.
+- `python3 run.py`: start what `config.yaml` turns on. `--dry-run` prints the commands, `--check` tests whether the machine is ready, `--list` shows features and params.
+- `python3 -m unittest discover tests`: launcher tests. They need PyYAML and Linux, but not ROS 2 or a camera.
+
+## How it fits together
+
+- `config.yaml`: camera, camera params, mount position, and which features are on. Copy it to keep one file per drone.
+- `cameras/<name>.yaml`: how to start one camera model. Every camera must publish `image_raw` and `camera_info` under `/stereo/left` and `/stereo/right`.
+- `features/<name>.yaml`: one feature's packages, params with defaults, the features it needs, and its commands. Adding a feature means adding a file here. `run.py` shouldn't need to change.
+- `run.py`: reads the config, starts the commands, and stops everything if one of them stops.
+
+## Design
+
+- Each camera function is a ROS 2 node. Later, a processing node will take the drone's goal, read the feature nodes and publish a steering command.
+- This repo doesn't steer the drone yet. A separate repo flies the drone and will receive that command.
+- Everything stays on `main`, with one ROS 2 package per feature we write ourselves. Each drone installs and launches only what its config needs *(proposed, instead of a branch per feature)*.
+- A feature that is off is never started.
+- Label speed and CPU figures as measured on the Pi or estimated.
+
+## Hardware
+
+- Raspberry Pi 5, 8 GB, running Raspberry Pi OS. The camera works on it.
+- [Waveshare IMX219-83 stereo camera](https://www.waveshare.com/product/imx219-83-stereo-camera.htm): two IMX219 sensors 60 mm apart, with an ICM20948 motion sensor.
+- No hardware sync is documented between the two cameras.
 
 ## Software
 
-- ROS 2
-- Ubuntu 24.04 with ROS 2 Jazzy *(proposed)*
-- `camera_ros` as the camera driver *(proposed)*. On Ubuntu it needs Raspberry Pi's libcamera fork built or installed separately, because the ROS libcamera package may not fully support Pi camera modules ([source](https://index.ros.org/p/camera_ros/)).
-
-## Features
-
-SLAM, depth map, gesture recognition, face recognition, object tracking with a selectable target.
-
-## Design rules *(proposed)*
-
-- One config file names the camera and the enabled features. One command launches them.
-- Each feature is a separate plugin that can be turned off. A disabled feature uses no CPU.
-- Camera-specific settings live in a camera profile, never in feature code.
-- Record measured speed and CPU use on the Pi for each feature. Label estimates as estimates.
+- ROS 2 Jazzy in Docker on Raspberry Pi OS. The container needs `camera_ros` built with Raspberry Pi's libcamera fork.
+- Alternative without Docker: the unofficial [rospian packages](https://github.com/rospian/rospian-repo) for Pi OS Trixie. They include `stereo_image_proc`, but not `camera_ros` or RTAB-Map, which would need building.
+- Depth uses `stereo_image_proc`. SLAM uses RTAB-Map.
+- ROS 2 programs on the same network see each other. Give each drone its own `ROS_DOMAIN_ID`, or their images will mix.
 
 ## Working files
 
-- `action.md`: the ordered plan and open questions
-- `todo.md`: the task checklist. Tick a task only after checking it works, on the Pi where hardware is involved.
+- `action.md`: the ordered plan. `todo.md`: the checklist. `research.md`: camera and tool research.
+- Tick a task only after checking it works, on the Pi where hardware is involved.

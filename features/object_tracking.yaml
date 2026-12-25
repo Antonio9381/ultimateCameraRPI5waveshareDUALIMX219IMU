@@ -1,0 +1,3 @@
+# Placeholder. To build it: add packages, params and commands (see depth.yaml), then remove "planned".
+description: Follow a chosen object
+planned: true

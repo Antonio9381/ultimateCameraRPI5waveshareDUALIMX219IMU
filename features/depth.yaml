@@ -1,0 +1,19 @@
+# Publishes /stereo/disparity and /stereo/points2 (a 3D point cloud).
+description: Depth from the two cameras
+packages: [stereo_image_proc]
+needs: [rectify]
+needs_calibration: true
+params:
+  stereo_algorithm: 0          # 0 = block matching (faster), 1 = semi-global (smoother, slower)
+  disparity_range: 64
+  correlation_window_size: 15
+  uniqueness_ratio: 15.0
+  texture_threshold: 10
+  speckle_size: 100
+commands:
+  depth: >-
+    ros2 launch stereo_image_proc stereo_image_proc.launch.py namespace:=/stereo
+    launch_image_proc:=False approximate_sync:=True
+    stereo_algorithm:={stereo_algorithm} disparity_range:={disparity_range}
+    correlation_window_size:={correlation_window_size} uniqueness_ratio:={uniqueness_ratio}
+    texture_threshold:={texture_threshold} speckle_size:={speckle_size}

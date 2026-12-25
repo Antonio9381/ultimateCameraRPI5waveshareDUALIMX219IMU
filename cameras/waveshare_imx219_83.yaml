@@ -1,0 +1,37 @@
+# Waveshare IMX219-83 stereo camera (two IMX219 sensors, 60 mm apart).
+# Publishes /stereo/left and /stereo/right, each with image_raw and camera_info.
+description: Waveshare IMX219-83 stereo camera
+packages: [camera_ros, tf2_ros]
+
+params:
+  left_camera: 0          # swap these two numbers if left and right are reversed
+  right_camera: 1
+  width: 640
+  height: 480
+  fps: 15
+  sensor_mode: "1640:1232" # uses the whole sensor; small modes crop the picture
+  format: BGR888
+
+# Made by calibrating the pair. Paths are relative to this repo.
+calibration:
+  left: calibration/left.yaml
+  right: calibration/right.yaml
+
+commands:
+  camera_left: >-
+    ros2 run camera_ros camera_node --ros-args -r __ns:=/stereo -r __node:=left
+    -p camera:={left_camera} -p width:={width} -p height:={height} -p sensor_mode:='"{sensor_mode}"'
+    -p format:={format} -p FrameDurationLimits:=[{frame_us},{frame_us}]
+    -p frame_id:=camera_left_optical -p camera_info_url:=file://{calibration_left}
+  camera_right: >-
+    ros2 run camera_ros camera_node --ros-args -r __ns:=/stereo -r __node:=right
+    -p camera:={right_camera} -p width:={width} -p height:={height} -p sensor_mode:='"{sensor_mode}"'
+    -p format:={format} -p FrameDurationLimits:=[{frame_us},{frame_us}]
+    -p frame_id:=camera_right_optical -p camera_info_url:=file://{calibration_right}
+  mount: >-
+    ros2 run tf2_ros static_transform_publisher --x {mount_x} --y {mount_y} --z {mount_z}
+    --roll {mount_roll} --pitch {mount_pitch} --yaw {mount_yaw}
+    --frame-id base_link --child-frame-id camera_link
+  optical_frame: >-
+    ros2 run tf2_ros static_transform_publisher --roll -1.570796 --yaw -1.570796
+    --frame-id camera_link --child-frame-id camera_left_optical
