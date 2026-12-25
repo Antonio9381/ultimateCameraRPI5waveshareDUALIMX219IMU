@@ -64,7 +64,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [ ] `image_recognition`: choose a small model that runs on the Pi, with a suitable licence
 - [ ] `object_tracking`: follow a chosen object
 - [ ] `gesture_recognition`
-- [ ] `face_recognition`
+- [x] `face_recognition`: name enrolled people, tested with photos on a PC (not the Pi)
+- [ ] Enrol two people on the Pi, and record how far away they are named, wrong names, speed and CPU use
 
 ## Step 7: processing node
 

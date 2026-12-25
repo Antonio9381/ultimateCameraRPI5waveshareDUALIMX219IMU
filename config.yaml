@@ -28,6 +28,13 @@ features:
     params:
       localization: false          # true = reuse the saved map instead of building one
 
+  # Names the people you have enrolled with ./docker.sh enroll. Everyone else is "unknown".
+  face_recognition:
+    enabled: false
+    params:
+      threshold: 0.4               # how alike a face must be to get a name. Higher = fewer wrong names
+      max_fps: 5.0                 # most pictures checked per second
+
   # Web page at http://<the Pi's address>:8080. Anyone on the same network can open it.
   dashboard:
     enabled: false
@@ -44,4 +51,3 @@ features:
   image_recognition: {enabled: false}
   object_tracking: {enabled: false}
   gesture_recognition: {enabled: false}
-  face_recognition: {enabled: false}

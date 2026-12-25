@@ -71,7 +71,6 @@ class ConfigTests(unittest.TestCase):
             CAMERA + "features: {depth: {params: {disparity_range: big}}}\n": "must be int",
             CAMERA + "features: {depth: {disparity_range: 64}}\n": "Put feature settings under",
             CAMERA + "features: {depth: {enabled: maybe}}\n": "must be true or false",
-            CAMERA + "features: {face_recognition: {enabled: true}}\n": "not built yet",
             CAMERA + "camera_params: {fps: 0}\n": "above 0",
             CAMERA + "featres: {}\n": "Unknown setting",
             "camera: [\n": "not valid YAML",
@@ -81,6 +80,11 @@ class ConfigTests(unittest.TestCase):
                 code, _, err = dry_run(config=config)
                 self.assertEqual(code, 2)
                 self.assertIn(message, err)
+
+    def test_a_planned_feature_is_refused(self):
+        with self.assertRaisesRegex(run.ConfigError, "not built yet"):
+            run.resolve_features(
+                {"features": {"later": {"enabled": True}}}, {"later": {"planned": True}})
 
 
 class ProcessTests(unittest.TestCase):
