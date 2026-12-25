@@ -22,6 +22,7 @@ Items marked *(proposed)* are not decided yet.
 - `calibration/`: made on each drone and not in git, because every camera differs. It only fits the picture size it was made with, so calibrate again after changing `width`, `height` or `sensor_mode`.
 - `dashboard/`: the C++ web dashboard. See `dashboard/README.md`.
 - `obstacle_detection/`: the C++ obstacle node. In `/obstacles/scan`, `inf` means clear and `nan` means unknown. Whatever steers the drone must treat unknown as not safe.
+- `gesture_recognition/`: the C++ gesture node. `src/recognizer.cpp` runs the models and has no ROS in it. The models in `models/` are Google's, under Apache 2.0 (see `NOTICE` there), and run in ONNX Runtime.
 - `cameras/test_pattern.yaml`: made-up pictures, for working without a camera.
 
 ## Design

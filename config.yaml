@@ -44,11 +44,19 @@ features:
       height_above: 0.3            # metres above and below the drone's centre that count
       height_below: 0.3
 
+  # Names hand gestures, such as thumb_up. It only reports them and never steers the drone.
+  gesture_recognition:
+    enabled: false
+    params:
+      max_hands: 2                 # most hands followed at once
+      max_fps: 10.0                # most pictures checked per second
+      hold_time: 0.5               # seconds a gesture must last before it counts
+      min_confidence: 0.5          # from 0 to 1. Higher gives fewer wrong gestures but misses more
+
   # Not built yet. The launcher stops with a message if you turn these on.
   mapping_3d: {enabled: false}          # needs slam
   gate_detection: {enabled: false}      # pink racing gates
   qr_codes: {enabled: false}
   image_recognition: {enabled: false}
   object_tracking: {enabled: false}
-  gesture_recognition: {enabled: false}
   face_recognition: {enabled: false}
