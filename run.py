@@ -10,14 +10,19 @@
   python3 run.py --set depth.disparity_range=96 --set camera.fps=10
 
 --enable, --disable and --set change one run only. They do not edit the config file.
+
+Another program, such as the dashboard, can change settings while this runs. See LiveControl.
 """
 import argparse
+import copy
+import json
 import os
 import shlex
 import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -161,7 +166,7 @@ def build_commands(source, values, where):
     return commands
 
 
-def make_plan(config, cameras, manifests):
+def make_plan(config, cameras, manifests, control):
     """Turn the settings into commands, needed packages and needed calibration files."""
     camera_name = config.get("camera")
     if camera_name not in cameras:
@@ -172,6 +177,7 @@ def make_plan(config, cameras, manifests):
     values = merge_params(camera.get("params"), config["camera_params"], "camera")
     if values.get("fps", 1) <= 0:
         raise ConfigError("'camera.fps' must be above 0")
+    camera_params = dict(values)
     if "fps" in values:
         values["frame_us"] = round(1_000_000 / values["fps"])
     mount = merge_params(dict.fromkeys(MOUNT_KEYS, 0.0), section(config, "mount", "mount"), "mount")
@@ -181,25 +187,31 @@ def make_plan(config, cameras, manifests):
     values["repo"] = ROOT
 
     commands = build_commands(camera, values, f"cameras/{camera_name}.yaml")
+    owners = dict.fromkeys(commands, "camera")
     packages = list(camera.get("packages") or [])
     needs_calibration = False
     # Params are checked for features that are off too, so typos show up early.
-    params = {name: merge_params(manifests[name].get("params"), entry["params"], name)
-              for name, entry in config["features"].items()}
+    params = {name: merge_params(manifest.get("params"),
+                                 config["features"].get(name, {}).get("params", {}), name)
+              for name, manifest in manifests.items()}
     for name in order:
         manifest = manifests[name]
-        feature_values = params.get(name, manifest.get("params") or {})
+        feature_values = {**params[name], "repo": ROOT, "control": control}
         for key, command in build_commands(
-                manifest, {**feature_values, "repo": ROOT}, f"features/{name}.yaml").items():
+                manifest, feature_values, f"features/{name}.yaml").items():
             if key in commands:
                 raise ConfigError(f"Two commands are both named '{key}'")
             commands[key] = command
+            owners[key] = name
         packages += manifest.get("packages") or []
         needs_calibration |= bool(manifest.get("needs_calibration"))
     return {
         "camera": camera_name,
+        "camera_params": camera_params,
         "features": order,
+        "params": params,
         "commands": commands,
+        "owners": owners,
         "packages": list(dict.fromkeys(packages)),
         "calibration": list(calibration.values()) if needs_calibration else [],
     }
@@ -250,31 +262,166 @@ def stop_all(processes):
             time.sleep(0.1)
 
 
-def run(commands):
-    """Run every command until Ctrl+C, or until one of them stops by itself."""
+class LiveControl:
+    """Lets another program see and change the settings through two files in a folder.
+
+    A command gets the folder's path as {control}.
+
+    state.json (we write it): the camera, features, process ids and the last request's result.
+    request.json (they write it, under another name first and then renamed):
+        {"id": "a1", "set": {"depth": {"enabled": true, "params": {"disparity_range": 96}},
+                             "camera": {"params": {"fps": 10}}}}
+    A request is applied completely or not at all. It does not edit the config file.
+    """
+
+    def __init__(self, folder, config, cameras, manifests):
+        self.folder = folder
+        self.config = config
+        self.cameras = cameras
+        self.manifests = manifests
+        self.last_request = None
+
+    def read_request(self):
+        path = self.folder / "request.json"
+        try:
+            text = path.read_text(encoding="utf-8")
+            path.unlink()
+        except FileNotFoundError:
+            return None
+        try:
+            request = json.loads(text)
+        except ValueError:
+            request = None
+        return request if isinstance(request, dict) else {}
+
+    def make_change(self, request, old_plan):
+        """Return the new config, the new plan and the names that were changed."""
+        changes = request.get("set")
+        if not isinstance(changes, dict) or not changes:
+            raise ConfigError("The request needs a 'set' section")
+        config = copy.deepcopy(self.config)
+        for name in changes:
+            change = section(changes, name, name)
+            params = section(change, "params", f"{name}.params")
+            allowed = {"params"} if name == "camera" else {"params", "enabled"}
+            if set(change) - allowed:
+                raise ConfigError(f"'{name}' accepts only: {', '.join(sorted(allowed))}")
+            if name == "camera":
+                config["camera_params"].update(params)
+                continue
+            entry = config["features"].setdefault(name, {"params": {}})
+            entry["params"].update(params)
+            if "enabled" in change:
+                if not isinstance(change["enabled"], bool):
+                    raise ConfigError(f"'{name}.enabled' must be true or false")
+                entry["enabled"] = change["enabled"]
+        plan = make_plan(config, self.cameras, self.manifests, self.folder)
+        new_packages = [p for p in plan["packages"] if p not in old_plan["packages"]]
+        problems = find_problems({**plan, "packages": new_packages})
+        if problems:
+            raise ConfigError(". ".join(problems))
+        return config, plan, set(changes)
+
+    def write_state(self, plan, processes, errors):
+        alive = {name for name, process in processes.items() if process.poll() is None}
+        features = []
+        for name, manifest in self.manifests.items():
+            commands = [key for key, owner in plan["owners"].items() if owner == name]
+            features.append({
+                "name": name,
+                "description": manifest.get("description", ""),
+                "enabled": self.config["features"].get(name, {}).get("enabled", False),
+                "running": name in plan["features"] and alive.issuperset(commands),
+                "planned": bool(manifest.get("planned")),
+                "params": plan["params"][name],
+                "needed_by": [other for other in plan["features"]
+                              if name in (self.manifests[other].get("needs") or [])],
+                "error": errors.get(name),
+            })
+        state = {
+            "camera": {"name": plan["camera"], "params": plan["camera_params"],
+                       "error": errors.get("camera")},
+            "features": features,
+            "commands": {name: {"feature": plan["owners"][name], "pid": processes[name].pid}
+                         for name in plan["commands"] if name in alive},
+            "last_request": self.last_request,
+        }
+        temporary = self.folder / "state.json.tmp"
+        temporary.write_text(json.dumps(state), encoding="utf-8")
+        temporary.replace(self.folder / "state.json")
+
+
+def run(plan, live=None):
+    """Run every command until Ctrl+C.
+
+    Without live control, one command stopping by itself stops everything. With it, only that
+    feature stops, so the other features and the dashboard stay up to show what happened.
+    """
     stopping = []
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stopping.append(True))
     processes = {}
-    failed = None
-    try:
-        for name, command in commands.items():
+    errors = {}  # feature (or "camera") -> why it stopped
+
+    def start_missing():
+        for name, command in plan["commands"].items():
             if stopping:
-                break
-            print(f"[run] starting {name}", flush=True)
-            # A separate session lets us stop a command together with everything it started.
-            processes[name] = subprocess.Popen(command, start_new_session=True)
-        while not stopping and not failed:
-            failed = next((n for n, p in processes.items() if p.poll() is not None), None)
+                return
+            if name not in processes and plan["owners"][name] not in errors:
+                print(f"[run] starting {name}", flush=True)
+                # A separate session lets us stop a command with everything it started.
+                processes[name] = subprocess.Popen(command, start_new_session=True)
+
+    def stop(names):
+        stop_all({name: processes[name] for name in names})
+        for name in names:
+            del processes[name]
+
+    try:
+        start_missing()
+        if live:
+            live.write_state(plan, processes, errors)
+        while not stopping:
+            changed = False
+            for name in [n for n, p in processes.items() if p.poll() is not None]:
+                if name not in processes:
+                    continue  # already stopped together with another command of its feature
+                message = f"'{name}' stopped by itself (exit code {processes[name].returncode})"
+                if not live:
+                    print(f"[run] {message}. Stopping everything.", file=sys.stderr)
+                    return 1
+                owner = plan["owners"][name]
+                print(f"[run] {message}. Stopping {owner}.", file=sys.stderr)
+                errors[owner] = message
+                stop([n for n in processes if plan["owners"][n] == owner])
+                changed = True
+
+            request = live.read_request() if live else None
+            if request is not None:
+                live.last_request = {"id": request.get("id"), "ok": True, "error": None}
+                try:
+                    live.config, new_plan, names = live.make_change(request, plan)
+                except ConfigError as err:
+                    live.last_request.update(ok=False, error=str(err))
+                else:
+                    stop([n for n in processes
+                          if new_plan["commands"].get(n) != plan["commands"][n]])
+                    plan = new_plan
+                    # A feature that crashed is tried again only when the request names it.
+                    errors = {n: e for n, e in errors.items()
+                              if n not in names and (n == "camera" or n in plan["features"])}
+                    start_missing()
+                changed = True
+            if changed:
+                live.write_state(plan, processes, errors)
+            if not processes:
+                print("[run] nothing is left running", file=sys.stderr)
+                return 1
             time.sleep(0.2)
+        return 0
     finally:
-        if failed:
-            print(f"[run] '{failed}' stopped by itself (exit code "
-                  f"{processes[failed].returncode}). Stopping everything.", file=sys.stderr)
-        else:
-            print("[run] stopping", flush=True)
+        print("[run] stopping", flush=True)
         stop_all(processes)
-    return 1 if failed else 0
 
 
 def print_list(cameras, manifests):
@@ -305,12 +452,14 @@ def main(argv=None):
     mode.add_argument("--list", action="store_true", help="show features and params")
     args = parser.parse_args(argv)
 
+    control = Path(tempfile.gettempdir(), f"drone_camera_{os.getpid()}")
     try:
         cameras, manifests = load_folder("cameras"), load_folder("features")
         if args.list:
             print_list(cameras, manifests)
             return 0
-        plan = make_plan(apply_cli(load_yaml(args.config), args), cameras, manifests)
+        config = apply_cli(load_yaml(args.config), args)
+        plan = make_plan(config, cameras, manifests, control)
     except ConfigError as err:
         print(f"Config error: {err}", file=sys.stderr)
         return 2
@@ -333,7 +482,13 @@ def main(argv=None):
     if args.check:
         print("Ready to start.")
         return 0
-    return run(plan["commands"])
+    if not any(str(control) in part for command in plan["commands"].values() for part in command):
+        return run(plan)
+    control.mkdir(mode=0o700)
+    try:
+        return run(plan, LiveControl(control, config, cameras, manifests))
+    finally:
+        shutil.rmtree(control, ignore_errors=True)
 
 
 if __name__ == "__main__":

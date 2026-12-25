@@ -1,6 +1,7 @@
 .git
+.github
 data
-dashboard
 calibration
-__pycache__
-*.md
+tests
+**/__pycache__
+**/*.md

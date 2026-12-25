@@ -6,15 +6,19 @@ Items marked *(proposed)* are not decided yet.
 
 ## Commands
 
+- `./docker.sh build`, then `./docker.sh run`: build and start on the Pi. Options after either word go to `run.py`.
 - `python3 run.py`: start what `config.yaml` turns on. `--dry-run` prints the commands, `--check` tests whether the machine is ready, `--list` shows features and params.
 - `python3 -m unittest discover tests`: launcher tests. They need PyYAML and Linux, but not ROS 2 or a camera.
+- `tests/check_pipeline.py`: runs real depth and SLAM on made-up pictures inside Docker. GitHub runs it on every push that changes code.
 
 ## How it fits together
 
 - `config.yaml`: camera, camera params, mount position, and which features are on. Copy it to keep one file per drone.
 - `cameras/<name>.yaml`: how to start one camera model. Every camera must publish `image_raw` and `camera_info` under `/stereo/left` and `/stereo/right`.
 - `features/<name>.yaml`: one feature's packages, params with defaults, the features it needs, and its commands. Adding a feature means adding a file here. `run.py` shouldn't need to change.
-- `run.py`: reads the config, starts the commands, and stops everything if one of them stops.
+- `run.py`: reads the config, starts the commands, and stops everything if one of them stops. A command that uses `{control}`, such as the dashboard, can change settings live. `LiveControl` in `run.py` describes the files it uses. In that mode, a crash stops only its own feature.
+- `Dockerfile`: builds the camera driver, then installs only the packages the config needs. A package in this repo is built when an enabled feature lists its name under `packages`. Its dependencies come from its `package.xml`.
+- `cameras/test_pattern.yaml`: made-up pictures, for working without a camera.
 
 ## Design
 
@@ -33,7 +37,7 @@ Items marked *(proposed)* are not decided yet.
 
 ## Software
 
-- ROS 2 Jazzy in Docker on Raspberry Pi OS. The container needs `camera_ros` built with Raspberry Pi's libcamera fork.
+- ROS 2 Jazzy in Docker on Raspberry Pi OS. The Dockerfile builds `camera_ros` with Raspberry Pi's libcamera fork.
 - Alternative without Docker: the unofficial [rospian packages](https://github.com/rospian/rospian-repo) for Pi OS Trixie. They include `stereo_image_proc`, but not `camera_ros` or RTAB-Map, which would need building.
 - Depth uses `stereo_image_proc`. SLAM uses RTAB-Map.
 - ROS 2 programs on the same network see each other. Give each drone its own `ROS_DOMAIN_ID`, or their images will mix.
