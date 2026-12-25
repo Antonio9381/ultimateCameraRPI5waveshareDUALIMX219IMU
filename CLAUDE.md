@@ -23,7 +23,8 @@ Items marked *(proposed)* are not decided yet.
 - `dashboard/`: the C++ web dashboard. See `dashboard/README.md`.
 - `obstacle_detection/`: the C++ obstacle node. In `/obstacles/scan`, `inf` means clear and `nan` means unknown. Whatever steers the drone must treat unknown as not safe.
 - `qr_codes/`: the C++ QR code node. `src/reader.cpp` finds and measures the codes and has no ROS in it.
-- `cameras/test_pattern.yaml`: made-up pictures, for working without a camera.
+- `mapping_3d/`: the C++ map node. SLAM drops old places from memory (`max_places`), so this node fetches each place's points once, keeps them, and moves them when SLAM corrects a position.
+- `cameras/test_pattern.yaml`: made-up pictures, for working without a camera. `test_room.yaml` is a room the camera moves through, for SLAM and mapping.
 
 ## Design
 

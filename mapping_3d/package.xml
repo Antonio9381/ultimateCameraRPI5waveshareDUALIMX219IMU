@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>drone_camera_mapping</name>
+  <version>0.1.0</version>
+  <description>Keeps, publishes and saves a 3D map of the whole flight within a fixed amount of memory</description>
+  <maintainer email="antonio9381@users.noreply.github.com">Antonio9381</maintainer>
+  <license>TODO: the repository has no licence yet</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <build_depend>eigen</build_depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
+  <depend>rtabmap</depend>
+  <depend>rtabmap_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_srvs</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

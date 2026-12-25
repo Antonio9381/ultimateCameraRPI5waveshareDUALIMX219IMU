@@ -1,0 +1,16 @@
+# Made-up pictures from a camera flying circles in an 8 x 6 m room, for testing SLAM and mapping.
+description: Made-up room that the camera moves through (no camera needed)
+packages: [tf2_ros, cv_bridge]
+params:
+  width: 640
+  height: 480
+  fps: 10
+commands:
+  camera: python3 {repo}/tests/fake_room.py {width} {height} {fps}
+  mount: >-
+    ros2 run tf2_ros static_transform_publisher --x {mount_x} --y {mount_y} --z {mount_z}
+    --roll {mount_roll} --pitch {mount_pitch} --yaw {mount_yaw}
+    --frame-id base_link --child-frame-id camera_link
+  optical_frame: >-
+    ros2 run tf2_ros static_transform_publisher --roll -1.570796 --yaw -1.570796
+    --frame-id camera_link --child-frame-id camera_left_optical
