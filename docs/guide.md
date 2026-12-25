@@ -8,7 +8,7 @@ This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tr
 
 - **[Part 1: First-time setup](#part-1-first-time-setup)**, done once: [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Check depth](#6-check-depth) · [7. Try SLAM](#7-try-slam) · [8. Choose what starts](#8-choose-what-starts)
 - **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
-- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings) · [QR codes](#qr-code-settings)
+- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings) · [QR codes](#qr-code-settings) · [Gestures](#gesture-settings)
 - **More**: [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
 
 ---
@@ -458,6 +458,7 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 | `dashboard` | Web page to watch and control everything | No | Off |
 | `obstacle_detection` | Distance to the nearest obstacle in each direction. Starts `depth` itself | Yes | Off |
 | `qr_codes` | Reads QR codes and measures where they are | Yes | Off |
+| `gesture_recognition` | Names hand gestures, such as a thumb up | No | Off |
 | `rectify` | Straightens the pictures. Depth and SLAM start it themselves, so you don't need to | Yes | Not listed |
 
 **Planned, not built yet.** The launcher stops with a message if you turn one of these on:
@@ -466,7 +467,6 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 |---|---|
 | `image_recognition` | Name the objects in the picture |
 | `object_tracking` | Follow a chosen object |
-| `gesture_recognition` | Recognise hand gestures |
 | `face_recognition` | Recognise faces |
 
 This library doesn't steer the drone.
@@ -721,6 +721,52 @@ A code twice as wide can be read from twice as far. Short text helps too, becaus
 - An empty list means no code was seen. If messages stop completely, the camera or this feature has stopped.
 - Anyone can print a QR code. Check the text before your program acts on it.
 
+## Gesture settings
+
+Finds hands in the left picture and names the gesture each one makes. It needs no calibration. It has been tested with photos of hands, not with the real camera.
+
+**It only reports the gesture. It doesn't steer the drone.** Try gestures with the propellers off.
+
+**1. Build it in once, then start it:**
+
+```bash
+./docker.sh build --enable gesture_recognition --enable dashboard
+./docker.sh run --disable depth --enable gesture_recognition --enable dashboard
+```
+
+If you also use other features, such as SLAM, add them to the build too, because each build replaces the last one.
+
+**2. Check it.** On the web page, pick `/gesture_recognition/image` under **Views**. Hold a hand up to the left camera. It is drawn in green with the gesture's name.
+
+| Name | Gesture | Works up to about |
+|---|---|---|
+| `thumb_up` | Fist with the thumb up | 1.5 m |
+| `thumb_down` | Fist with the thumb down | 0.6 m |
+| `open_palm` | Flat hand, fingers spread | 1.5 m |
+| `closed_fist` | Fist | 1.5 m |
+| `pointing_up` | Index finger up | 2 m |
+| `victory` | Index and middle finger up in a V | 2 m |
+| `i_love_you` | Thumb, index and little finger out | Not tested |
+| `none` | No hand, or no gesture it knows | |
+
+The distances are *calculated* from photos shrunk to the size a hand has at 640 × 480. Blur, gloves and poor light shorten them. A larger picture size helps little, because the picture is shrunk for the model anyway. A hand turned on its side can give `none`.
+
+These go under `features: gesture_recognition: params:`. For one run, use `--set gesture_recognition.<setting>=<value>`:
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `max_hands` | `2` | Whole number, 1 to 10 | Most hands followed at once. `1` uses less CPU once a hand is found, but it can stay on the wrong hand |
+| `max_fps` | `10.0` | Above 0 | Most pictures checked per second. Lower it to use less CPU |
+| `hold_time` | `0.5` | Seconds, 0 to 60 | How long a gesture must last before it counts. Higher avoids accidents but reacts later |
+| `min_confidence` | `0.5` | 0 to 1 | How sure it must be. Higher gives fewer wrong gestures but misses more |
+
+**Using the result in your own program**
+
+- `/gesture_recognition/gesture` is a `std_msgs/String` with one of the names above. It changes only after the new gesture has lasted for `hold_time`. The same goes for `none`, so a gesture is still reported for that long after the hand is gone.
+- With several hands, it reports the largest one that makes a gesture. It doesn't know whose hand it is, so anyone in view can give a gesture.
+- `/gesture_recognition/detections` is a `vision_msgs/Detection2DArray` with every hand, straight from each picture. `results[0].hypothesis` has the name and score, and `bbox` is in pixels.
+- Both are sent for every picture checked, even without a hand. If they stop completely, the camera or this feature has stopped.
+
 ---
 
 # Practise without a camera
@@ -769,6 +815,9 @@ A topic is a named stream of data that any ROS 2 program can read. These are the
 | `/rtabmap/odom` | Where the drone is | `slam` |
 | `/obstacles/scan` | Distance to the nearest obstacle in each direction | `obstacle_detection` |
 | `/obstacles/points` | The same obstacles as 3D points | `obstacle_detection` |
+| `/gesture_recognition/gesture` | The gesture being held, or `none` | `gesture_recognition` |
+| `/gesture_recognition/detections` | Each hand's gesture and place in the picture | `gesture_recognition` |
+| `/gesture_recognition/image` | The left picture with the hands drawn on it | `gesture_recognition` |
 | `/rtabmap/map` | The map from above | `slam` |
 | `/gate/distance` | Metres to the nearest gate's centre. `nan` means no gate is seen | `gate_detection` |
 | `/gate/pose` | Where that gate is and which way it faces. Sent only while one is seen | `gate_detection` |
