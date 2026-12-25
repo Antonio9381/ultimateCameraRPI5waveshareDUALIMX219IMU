@@ -8,7 +8,7 @@ This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tr
 
 - **[Part 1: First-time setup](#part-1-first-time-setup)**, done once: [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Check depth](#6-check-depth) · [7. Try SLAM](#7-try-slam) · [8. Choose what starts](#8-choose-what-starts)
 - **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Run each feature](#run-each-feature) · [What works before calibration](#what-works-before-calibration) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
-- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings) · [QR codes](#qr-code-settings) · [Gestures](#gesture-settings)
+- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings) · [QR codes](#qr-code-settings) · [Gestures](#gesture-settings) · [Objects](#object-recognition-and-tracking-settings) · [Face recognition](#face-recognition-settings)
 - **More**: [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
 
 ---
@@ -73,7 +73,7 @@ If you already have it, run `git pull` in that folder instead.
 This installs ROS 2, the camera driver and the features you name into one Docker image. Depth is always included, because `config.yaml` has it on. To get the main features in one go:
 
 ```bash
-./docker.sh build --enable dashboard --enable slam --enable obstacle_detection --enable gate_detection --enable qr_codes --enable mapping_3d --enable gesture_recognition
+./docker.sh build --enable dashboard --enable slam --enable obstacle_detection --enable gate_detection --enable qr_codes --enable mapping_3d --enable gesture_recognition --enable object_tracking --enable face_recognition
 ```
 
 With all of these, the image takes about 3.7 GB (*measured on GitHub's machines*). Building needs more free space than that.
@@ -299,7 +299,7 @@ Keep the terminal open while you use it. It doesn't start by itself when the Pi 
 
 ## Run each feature
 
-Run one of these at a time, then open `http://<pi-address>:8080`. `Ctrl+C` stops it. All of them need [calibration](#5-calibrate) first, except the cameras on their own and gestures.
+Run one of these at a time, then open `http://<pi-address>:8080`. `Ctrl+C` stops it. Gestures, objects, tracking, faces and the cameras on their own work straight away. The others need [calibration](#5-calibrate) first.
 
 | Feature | Command | What you should see |
 |---|---|---|
@@ -311,6 +311,9 @@ Run one of these at a time, then open `http://<pi-address>:8080`. `Ctrl+C` stops
 | [Racing gates](#racing-gate-settings) | `./docker.sh run --disable depth --enable gate_detection --enable dashboard` | **Views**: `/gate/image`. Set your gate's size first |
 | [QR codes](#qr-code-settings) | `./docker.sh run --disable depth --enable qr_codes --enable dashboard` | **Views**: `/qr_codes/image`. Set your code's size first |
 | [Gestures](#gesture-settings) | `./docker.sh run --disable depth --enable gesture_recognition --enable dashboard` | **Views**: `/gesture_recognition/image`. Hold a hand up to the left camera |
+| [Object recognition](#object-recognition-and-tracking-settings) | `./docker.sh run --disable depth --enable image_recognition --enable dashboard` | **Views**: `/image_recognition/image`. Boxes with names |
+| [Object tracking](#object-recognition-and-tracking-settings) | `./docker.sh run --disable depth --enable object_tracking --enable dashboard` | **Views**: `/object_tracking/image`. Follows people, with a thick orange box on the target |
+| [Faces](#face-recognition-settings) | `./docker.sh run --disable depth --enable face_recognition --enable dashboard` | **Views**: `/face_recognition/image`. Everyone is `unknown` until you enrol them |
 
 `--disable depth` saves work for the Pi when the feature doesn't use the depth map. To run several features together, put their `--enable` options in one command and leave out `--disable depth` if one of them needs depth. How many the Pi can run at once hasn't been measured.
 
@@ -320,9 +323,11 @@ Until `calibration/left.yaml` and `calibration/right.yaml` exist, a feature that
 
 1. **Check both cameras**, their speed, and left and right, as in [step 4](#4-test-the-cameras).
 2. **Try the dashboard** with the live camera pictures.
-3. **Try gestures** with the real camera: `./docker.sh run --disable depth --enable gesture_recognition --enable dashboard`. See [Gesture settings](#gesture-settings).
+3. **Try gestures, objects, tracking and faces** with the real camera, using the commands in [Run each feature](#run-each-feature). Tracking gives no distances yet.
 4. **Try depth, obstacles, SLAM and 3D mapping on the Pi with made-up pictures.** This tests the software and shows how fast the Pi is. See [Practise without a camera](#practise-without-a-camera).
 5. **Practise calibrating** with a made-up checkerboard, in the same section.
+
+[Test day](test-day.md) puts these in order, with what to write down.
 
 ## Stop
 
@@ -356,6 +361,7 @@ Until `calibration/left.yaml` and `calibration/right.yaml` exist, a feature that
 | `build` | Installs what the config needs | [Launcher options](#launcher-options) |
 | `run` | Starts everything that is on | [Launcher options](#launcher-options) |
 | `calibrate` | Makes the calibration files | [Calibration options](#all-calibration-options) |
+| `enroll` | Photographs a person for [face recognition](#face-recognition-settings) | The person's name |
 | `shell` | Opens a terminal with the `ros2` command | None |
 
 If several drones share a network, give each one its own number so their pictures don't mix. Use the same number for `run` and `shell`:
@@ -490,15 +496,10 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 | `obstacle_detection` | Distance to the nearest obstacle in each direction. Starts `depth` itself | Yes | Off |
 | `qr_codes` | Reads QR codes and measures where they are | Yes | Off |
 | `gesture_recognition` | Names hand gestures, such as a thumb up | No | Off |
+| `image_recognition` | Names the objects in the picture and puts a box around each | No | Off |
+| `object_tracking` | Follows the objects you choose. Starts `image_recognition` itself | No, but distances need it | Off |
+| `face_recognition` | Names the people you have enrolled | No | Off |
 | `rectify` | Straightens the pictures. Depth and SLAM start it themselves, so you don't need to | Yes | Not listed |
-
-**Planned, not built yet.** The launcher stops with a message if you turn one of these on:
-
-| Feature | What it will do |
-|---|---|
-| `image_recognition` | Name the objects in the picture |
-| `object_tracking` | Follow a chosen object |
-| `face_recognition` | Recognise faces |
 
 This library doesn't steer the drone.
 
@@ -789,6 +790,115 @@ These go under `features: gesture_recognition: params:`. For one run, use `--set
 - `/gesture_recognition/detections` is a `vision_msgs/Detection2DArray` with every hand, straight from each picture. `results[0].hypothesis` has the name and score, and `bbox` is in pixels.
 - Both are sent for every picture checked, even without a hand. If they stop completely, the camera or this feature has stopped.
 
+## Object recognition and tracking settings
+
+`image_recognition` names what the left camera sees and draws a box around it. `object_tracking` follows the kinds of object you choose. It gives each one a number, and picks one as the **target**. They have been tested with pictures of a person and a cat, not with the real camera.
+
+**1. Start it:**
+
+```bash
+./docker.sh run --enable object_tracking --enable dashboard --set object_tracking.objects=<objects>
+```
+
+**Before calibration,** add `--disable depth` to the `run` command. Tracking then works without distances.
+
+| `<objects>` | What it follows |
+|---|---|
+| `person` | People. This is the default |
+| `person,dog,car` | Several kinds, separated by commas |
+| `"cell phone"` | A name with a space needs quotes here |
+| `all` | Everything it can name |
+
+**Names you can use:** person, bicycle, car, motorcycle, airplane, bus, train, truck, boat, traffic light, fire hydrant, stop sign, parking meter, bench, bird, cat, dog, horse, sheep, cow, elephant, bear, zebra, giraffe, backpack, umbrella, handbag, tie, suitcase, frisbee, skis, snowboard, sports ball, kite, baseball bat, baseball glove, skateboard, surfboard, tennis racket, bottle, wine glass, cup, fork, knife, spoon, bowl, banana, apple, sandwich, orange, broccoli, carrot, hot dog, pizza, donut, cake, chair, couch, potted plant, bed, dining table, toilet, tv, laptop, mouse, remote, keyboard, cell phone, microwave, oven, toaster, sink, refrigerator, book, clock, vase, scissors, teddy bear, hair drier, toothbrush.
+
+**2. Check it.** On the web page, pick `/object_tracking/image` under **Views**. The target has a thick orange box and the others a thin green one. The distance shows only while `depth` is on, which needs calibration. Leaving depth off also uses less CPU.
+
+These go under `features: image_recognition: params:`. For one run, use `--set image_recognition.<setting>=<value>`:
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `max_fps` | `10.0` | Above 0 | Most pictures looked at per second. Lower it to use less CPU. Tracking gets less reliable with fewer |
+| `min_score` | `0.4` | Between 0 and 1 | How sure it must be. Raise it if it sees things that aren't there, lower it if it misses things |
+| `threads` | `2` | 1 to 4 | Processor cores it may use. More is faster but leaves less for depth and SLAM |
+
+These go under `features: object_tracking: params:`:
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `objects` | `person` | See the first table | What to follow |
+| `lost_time` | `1.0` | Seconds, 0 or more | How long an object may be out of sight and keep its number |
+
+**How the target is chosen:** it takes the object that looks biggest, and keeps it until it has been out of sight for longer than `lost_time`. Then it chooses again. It can't yet recognise one particular person.
+
+**What to expect**
+
+- An object must be large enough in the picture. In a test, a person seen from the waist up was found at 80 pixels tall but not at 60. At 640 × 480, a standing adult is 80 pixels tall at about 9 m (*calculated*).
+- It sometimes gives a wrong name. In the same test it took an astronaut's helmet for a computer mouse.
+- Two similar objects that cross can swap numbers. Fast turns of the drone can also make it lose one.
+- People seen from high above are probably harder to recognise, because the model learned mostly from pictures taken at eye level.
+
+**Using the result in your own program**
+
+- `/image_recognition/detections`, `/object_tracking/tracks` and `/object_tracking/target` are all `vision_msgs/Detection2DArray`. For each object, `bbox` is its box in pixels and `results[0].hypothesis` has its name (`class_id`) and score.
+- In the two tracking topics, `id` is the object's number and `results[0].pose.pose.position` is where it is, measured from the left camera: `x` is to the right, `y` is down and `z` is forward, in metres. All three are `nan` when the distance isn't known.
+- `/object_tracking/target` holds one object, or none while the target is out of sight. Your program must then stop following, not repeat the last position.
+- An empty list means nothing was seen. If messages stop completely, the camera or this feature has stopped.
+
+## Face recognition settings
+
+Names the people you have enrolled, and calls everyone else `unknown`. It uses the left camera and doesn't need calibration. It has been tested with photos on a PC only.
+
+**1. Start it:**
+
+```bash
+./docker.sh run --disable depth --enable face_recognition --enable dashboard
+```
+
+**2. Enrol a person.** Ask them first. Leave `run` on, and use a second terminal:
+
+```bash
+./docker.sh enroll "<name>"
+```
+
+| `<name>` | Example |
+|---|---|
+| Any name of up to 60 letters, without `/`. Not `unknown` | `"Ana"`, `"Ana María"` |
+
+The person stands within about 1 m of the camera, alone in the picture, and follows the instructions in the terminal. It takes five photos. Run it again with the same name to add more, for example with glasses.
+
+You can also copy your own `.jpg` or `.png` photos into `faces/<name>/` on the Pi. Each must show one clear face. The terminal running `run` says which photos it can't use.
+
+**3. Check it.** On the web page, pick `/face_recognition/image` under **Views**. Enrolled people have a green box with their name. Strangers have an orange one. The number is how alike the face is to the closest enrolled person, from 0 to 1.
+
+**Remove a person** by deleting their folder. It takes effect within a few seconds, without a restart:
+
+```bash
+rm -r "faces/<name>"
+```
+
+These go under `features: face_recognition: params:`. For one run, use `--set face_recognition.<setting>=<value>`:
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `threshold` | `0.4` | Between 0 and 1 | How alike a face must be to get a name. Raise it if strangers get a name. Lower it a little if enrolled people stay `unknown` |
+| `min_face` | `30` | Pixels, 14 or more | Narrowest face to recognise. Lower it to reach further, with more mistakes and more CPU use |
+| `max_fps` | `5.0` | Above 0 | Most pictures checked per second. Lower it to use less CPU |
+
+**How far away it works** (*calculated*, for a face 15 cm wide): about 2 m at 640 × 480 and 4 m at 1280 × 960. Blur, poor light and faces turned away shorten this.
+
+**Where the photos are kept**
+
+- Only in `faces/` on the Pi. Git ignores that folder and it isn't copied into the Docker image, so the photos don't reach GitHub.
+- The names and the marked picture are sent on your network while this runs. Anyone on the same network can see them.
+- In many places the law limits face recognition. Check the rules before you use it on people who haven't agreed.
+
+**Using the result in your own program**
+
+- `/face_recognition/detections` is a `vision_msgs/Detection2DArray`. For each face, `results[0].hypothesis.class_id` is the name or `unknown`, and `bbox` is where it is, in pixels.
+- `id` stays the same while the camera follows one face.
+- A new face is `unknown` until three looks agree, which takes under a second.
+- **Don't use it as a lock.** A printed photo of a person can pass as them, and it can mistake one person for another. Never let a name alone start a flight or anything else that matters.
+
 ---
 
 # Practise without a camera
@@ -855,6 +965,13 @@ A topic is a named stream of data that any ROS 2 program can read. These are the
 | `/stereo/left/image_rect`, `/stereo/right/image_rect` | Straightened pictures | `rectify` |
 | `/qr_codes/detections` | What each QR code says and where it is. Empty when none is seen | `qr_codes` |
 | `/qr_codes/image` | The left picture with the codes outlined | `qr_codes` |
+| `/image_recognition/detections` | Name, score and box of every object | `image_recognition` |
+| `/image_recognition/image` | The left picture with the objects outlined | `image_recognition` |
+| `/object_tracking/tracks` | The chosen objects in view, each with a number, and a position while depth is on | `object_tracking` |
+| `/object_tracking/target` | The one object being followed. Empty while it is out of sight | `object_tracking` |
+| `/object_tracking/image` | The left picture with the tracks. The target is orange | `object_tracking` |
+| `/face_recognition/detections` | Who is seen, and where in the picture. Empty when no face is seen | `face_recognition` |
+| `/face_recognition/image` | The left picture with the faces marked | `face_recognition` |
 | `/stereo/disparity` | Depth map, as the shift between the two pictures | `depth` |
 | `/stereo/points2` | Depth as 3D points | `depth` |
 | `/rtabmap/odom` | Where the drone is | `slam` |
@@ -869,7 +986,7 @@ A topic is a named stream of data that any ROS 2 program can read. These are the
 | `/gate/image` | The left picture with the gate drawn on it | `gate_detection` |
 | `/mapping_3d/cloud` | The whole flight as 3D points | `mapping_3d` |
 
-To look at them while everything runs, use `./docker.sh shell` in a second terminal:
+To look at them while everything runs, use `./docker.sh shell` in a second terminal. The first `ros2` command after opening it can say that a topic isn't published yet. Wait a few seconds and run it again.
 
 ```bash
 ros2 topic <command>
@@ -897,6 +1014,7 @@ ros2 topic <command>
 | Web page doesn't open | Check that `run` was started with the dashboard on, that both devices are on the same network, and that the address starts with `http://` |
 | `Port 8090 can't be used` | Add `--port 8091` to `calibrate` |
 | Board isn't found | Show the whole board to both cameras, avoid glare, and check that `--board` counts inner corners |
+| `process has died` with `exit code -11` after you press `Ctrl+C` | Harmless. A ROS 2 part crashed while it was already closing |
 | Everything stops when one part fails | That is normal without the dashboard. With it on, only the failed part stops, and the page shows why |
 
 When asking for help, include the output of `./docker.sh run --check` and the last lines printed before the problem.

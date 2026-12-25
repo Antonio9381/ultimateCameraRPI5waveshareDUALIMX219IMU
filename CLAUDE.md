@@ -8,6 +8,7 @@ Items marked *(proposed)* are not decided yet.
 
 - `./docker.sh build`, then `./docker.sh run`: build and start on the Pi. Options after either word go to `run.py`.
 - `./docker.sh calibrate --square 25`: make the calibration files on the Pi, using a web page on port 8090 and `docs/checkerboard_a4.pdf`. `calibrate.py` is Python because it is a setup tool, not a flight node.
+- `./docker.sh enroll "<name>"`: photograph a person for `face_recognition`, while `run` is on in another terminal.
 - `python3 run.py`: start what `config.yaml` turns on. `--dry-run` prints the commands, `--check` tests whether the machine is ready, `--list` shows features and params.
 - `python3 -m unittest discover tests`: launcher tests. They need PyYAML and Linux, but not ROS 2 or a camera.
 - `tests/check_pipeline.py`: runs real depth and SLAM on made-up pictures inside Docker. GitHub runs it on every push that changes code.
@@ -23,9 +24,12 @@ Items marked *(proposed)* are not decided yet.
 - `dashboard/`: the C++ web dashboard. See `dashboard/README.md`.
 - `obstacle_detection/`: the C++ obstacle node. In `/obstacles/scan`, `inf` means clear and `nan` means unknown. Whatever steers the drone must treat unknown as not safe.
 - `qr_codes/`: the C++ QR code node. `src/reader.cpp` finds and measures the codes and has no ROS in it.
+- `object_recognition/`: one C++ package with two nodes, because tracking follows what recognition finds. `image_recognition` finds and names objects (`src/detector.cpp`), and `object_tracking` numbers the chosen ones and picks a target (`src/tracker.cpp`). Neither of those two files has ROS in it. ONNX Runtime comes from the ROS package `onnxruntime_vendor`. Check any other version before using it, because some newer ones send usage data to Microsoft.
 - `mapping_3d/`: the C++ map node. SLAM drops old places from memory (`max_places`), so this node fetches each place's points once, keeps them, and moves them when SLAM corrects a position.
 - `gate_detection/` uses the left camera and the gate's known size, not the depth map, because it must be fast *(proposed)*. `src/detector.cpp` has no ROS in it. `gate_detection/test/test_gate_detection.py` runs the node on drawn gates.
 - `gesture_recognition/`: the C++ gesture node. `src/recognizer.cpp` runs the models and has no ROS in it. The models in `models/` are Google's, under Apache 2.0 (see `NOTICE` there), and run in ONNX Runtime.
+- `face_recognition/`: the C++ face recognition node, and `enroll`, which takes a person's photos with the camera. CMake downloads the two models while building.
+- `faces/`: one folder of photos per enrolled person. Made on each drone. Never commit it, copy it into the Docker image, or add anyone's photos to the tests.
 - `cameras/test_pattern.yaml`: made-up pictures, for working without a camera. `test_room.yaml` is a room the camera moves through, for SLAM and mapping.
 
 ## Design
@@ -52,6 +56,6 @@ Items marked *(proposed)* are not decided yet.
 
 ## Working files
 
-- `README.md`: the front page, with what works and links. `docs/guide.md`: the setup guide for users. Change it in the same commit as any command, setting or default it describes.
+- `README.md`: the front page, with what works and links. `docs/guide.md`: the setup guide for users. `docs/test-day.md`: the bench test plan. Change them in the same commit as any command, setting or default they describe.
 - `action.md`: the ordered plan. `todo.md`: the checklist. `research.md`: camera and tool research.
 - Tick a task only after checking it works, on the Pi where hardware is involved.

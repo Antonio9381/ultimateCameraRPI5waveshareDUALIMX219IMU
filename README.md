@@ -18,7 +18,7 @@ cd ultimateCameraRPI5waveshareDUALIMX219IMU
 ./docker.sh run --disable depth --enable dashboard
 ```
 
-Open `http://<pi-address>:8080` on a computer on the same network to see both cameras. Next, [calibrate](docs/guide.md#5-calibrate), which most of the features below need.
+Open `http://<pi-address>:8080` on a computer on the same network to see both cameras. Next, [calibrate](docs/guide.md#5-calibrate), which depth, SLAM, obstacles, mapping, gates and QR codes need. The other features work straight away.
 
 ## Features
 
@@ -33,15 +33,19 @@ Open `http://<pi-address>:8080` on a computer on the same network to see both ca
 | `gate_detection` | Finds pink racing gates and their distance |
 | `qr_codes` | Reads QR codes and measures where they are |
 | `gesture_recognition` | Names hand gestures, such as a thumb up |
+| `image_recognition` | Names the objects in the picture |
+| `object_tracking` | Follows the objects you choose |
+| `face_recognition` | Names the people you have enrolled |
 | `dashboard` | Web page to watch and control everything |
 
-[Features](docs/guide.md#features) in the guide lists all of them, including the planned ones.
+[Features](docs/guide.md#features) in the guide lists what each one needs.
 
 ## Documentation
 
 | Where | What |
 |---|---|
 | [docs/guide.md](docs/guide.md) | Setup, everyday use, every setting, problems and fixes |
+| [docs/test-day.md](docs/test-day.md) | A day of bench testing on the Pi, step by step |
 | [dashboard/README.md](dashboard/README.md) | The web page |
 | [todo.md](todo.md) | What is built and what still needs checking on the Pi |
 | [research.md](research.md) | Why these tools and this camera setup |

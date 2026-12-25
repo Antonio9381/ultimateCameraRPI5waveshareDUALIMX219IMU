@@ -44,6 +44,27 @@ features:
       size: 0.10                   # width of the printed code in metres, without its white margin
       max_fps: 10.0                # most pictures read per second
 
+  # Names the objects in the picture: people, cars, dogs and 77 others.
+  image_recognition:
+    enabled: false
+    params:
+      max_fps: 10.0                # most pictures looked at per second
+      min_score: 0.4               # 0 to 1. Higher gives fewer mistakes but misses more objects
+
+  # Follows the objects you choose. Turns image_recognition on too.
+  object_tracking:
+    enabled: false
+    params:
+      objects: person              # such as: person, dog, car    or: all
+      lost_time: 1.0               # seconds an object may be hidden and keep its number
+
+  # Names the people you have enrolled with ./docker.sh enroll. Everyone else is "unknown".
+  face_recognition:
+    enabled: false
+    params:
+      threshold: 0.4               # how alike a face must be to get a name. Higher = fewer wrong names
+      max_fps: 5.0                 # most pictures checked per second
+
   # Web page at http://<the Pi's address>:8080. Anyone on the same network can open it.
   dashboard:
     enabled: false
@@ -76,8 +97,3 @@ features:
       max_fps: 10.0                # most pictures checked per second
       hold_time: 0.5               # seconds a gesture must last before it counts
       min_confidence: 0.5          # from 0 to 1. Higher gives fewer wrong gestures but misses more
-
-  # Not built yet. The launcher stops with a message if you turn these on.
-  image_recognition: {enabled: false}
-  object_tracking: {enabled: false}
-  face_recognition: {enabled: false}
