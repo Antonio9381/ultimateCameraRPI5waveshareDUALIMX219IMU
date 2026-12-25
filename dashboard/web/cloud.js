@@ -23,6 +23,7 @@ const POINT_SIZE = 0.035;    // metres
 const TITLES = {
   '/stereo/disparity': 'Live depth',
   '/rtabmap/cloud_map': 'SLAM map in 3D',
+  '/mapping_3d/cloud': '3D map of the whole flight',
   '/rtabmap/cloud_obstacles': 'SLAM obstacles',
   '/rtabmap/cloud_ground': 'SLAM ground',
   '/stereo/points2': 'Live depth, every point (heavy)',
@@ -302,7 +303,7 @@ function choose(next) {
   topic = next;
   after = 0;
   cloud.count = 0;
-  cloud.isMap = next.startsWith('/rtabmap/');
+  cloud.isMap = /^\/(rtabmap|mapping_3d)\//.test(next);
   say(next ? 'Waiting for points' : 'Turn on depth or SLAM to see 3D points.');
   requestDraw();
 }

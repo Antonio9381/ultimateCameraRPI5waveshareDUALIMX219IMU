@@ -8,7 +8,7 @@ This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tr
 
 - **[Part 1: First-time setup](#part-1-first-time-setup)**, done once: [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Check depth](#6-check-depth) · [7. Try SLAM](#7-try-slam) · [8. Choose what starts](#8-choose-what-starts)
 - **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
-- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [Dashboard](#dashboard-settings) · [Gestures](#gesture-settings)
+- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings) · [QR codes](#qr-code-settings) · [Gestures](#gesture-settings)
 - **More**: [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
 
 ---
@@ -454,8 +454,10 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 | `depth` | Distance to everything in view, as a picture and as 3D points | Yes | On |
 | `slam` | Tracks the drone's position and builds a map | Yes | Off |
 | `gate_detection` | Finds pink racing gates and their distance, fast | Yes | Off |
+| `mapping_3d` | Builds a 3D map of the whole flight and saves it to a file. Starts `slam` itself | Yes | Off |
 | `dashboard` | Web page to watch and control everything | No | Off |
 | `obstacle_detection` | Distance to the nearest obstacle in each direction. Starts `depth` itself | Yes | Off |
+| `qr_codes` | Reads QR codes and measures where they are | Yes | Off |
 | `gesture_recognition` | Names hand gestures, such as a thumb up | No | Off |
 | `rectify` | Straightens the pictures. Depth and SLAM start it themselves, so you don't need to | Yes | Not listed |
 
@@ -463,8 +465,6 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 
 | Feature | What it will do |
 |---|---|
-| `mapping_3d` | Build a 3D map while flying |
-| `qr_codes` | Read QR codes and find where they are |
 | `image_recognition` | Name the objects in the picture |
 | `object_tracking` | Follow a chosen object |
 | `face_recognition` | Recognise faces |
@@ -521,9 +521,12 @@ These go under `features: slam: params:`. For one run:
 |---|---|---|---|
 | `localization` | `false` | `true` or `false` | `false` builds or extends the map. `true` finds the position in a saved map without changing it |
 | `database_path` | `~/.ros/rtabmap.db` | `~/.ros/<name>.db` | Which map file to use. Give each place its own name. The file appears in the repo's `data/` folder |
+| `max_places` | `600` | Whole number, 0 or more | How many places SLAM keeps in memory. It adds up to one a second while moving. `0` means no limit |
 | `max_sync_gap` | `0.02` | Seconds, above 0 | Longest time allowed between the left and right picture. Pairs further apart are skipped |
 
 Keep `database_path` inside `~/.ros/`. Most other places inside Docker are deleted when it stops.
+
+**About `max_places`:** without a limit, memory grows for as long as the drone explores, by 1 to 1.5 MB for each place (*measured on a PC with made-up pictures*). At 600 that is up to about 1 GB. Older places stay in the map file, and SLAM can load them again when the drone comes back. Meanwhile they disappear from SLAM's own map topics, such as `/rtabmap/map`, so use [3D mapping](#3d-mapping-settings) to see the whole flight.
 
 If SLAM gets no pictures, compare `max_sync_gap` with the time that calibration reported. That report is in milliseconds: 0.02 seconds is 20 ms. Raising the setting lets SLAM run, but makes it less accurate while moving.
 
@@ -624,6 +627,41 @@ These go under `features: gate_detection: params:`. For one run, use `--set gate
 - A gate that isn't square needs the drone to roll less than 45°. A square gate gives the right position at any roll, but not the right direction.
 - Fast movement blurs and bends the picture. Start slowly, because the safe speed hasn't been measured.
 
+## 3D mapping settings
+
+It collects everything SLAM has seen into one 3D map, and saves it as a file you can open on your computer. Build it in first, then start it:
+
+```bash
+./docker.sh build --enable dashboard --enable mapping_3d
+./docker.sh run --enable dashboard --enable mapping_3d --set mapping_3d.<setting>=<value>
+```
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `voxel_size` | `0.05` | Metres, 0.05 or more | Distance between points. Higher makes a smaller, rougher map |
+| `max_points` | `2000000` | Whole number, 1000 or more | Most points kept. When the map is full, it loses detail everywhere instead of growing or losing an area |
+| `publish_every` | `2.0` | Seconds, 0.1 or more | Shortest time between updates of the live map |
+| `save_every` | `60.0` | Seconds, 0 or more | How often the file is updated. It is also saved when you stop. `0` saves only when you ask |
+| `save_folder` | `~/.ros/maps` | `~/.ros/<folder>` | Where the files go. `~/.ros` is the repo's `data/` folder |
+
+**See it live:** on the dashboard, pick **3D map of the whole flight** in the 3D view.
+
+**Open the file:** look in `data/maps/`. Each run gets its own file, named after the time of its first save, in UTC. If SLAM loses its position and starts an unconnected map, that map gets a file of its own. Copy one to your computer, and open it with [CloudCompare](https://www.cloudcompare.org/) or [MeshLab](https://www.meshlab.net/), which are free:
+
+```bash
+scp <user>@<pi-address>:ultimateCameraRPI5waveshareDUALIMX219IMU/data/maps/<file>.ply .
+```
+
+**Save right now**, in a second terminal after `./docker.sh shell`:
+
+```bash
+ros2 service call /mapping_3d/save std_srvs/srv/Trigger
+```
+
+**Memory:** the node used at most 350 MB with a full map of 2,000,000 points (*measured on a PC*).
+
+**What to expect:** the map is only as good as the depth and position behind it. Points further than 5 m from the camera are left out. Things that move leave traces. The points are shades of grey, not colour.
+
 ## Dashboard settings
 
 These go under `features: dashboard: params:`. For one run:
@@ -641,6 +679,47 @@ These go under `features: dashboard: params:`. For one run:
 **There is no password.** Anyone on the same network can open the page, and can change settings unless `allow_control` is `false`.
 
 Changes made on the page last until you stop `run`. **Keep these settings** shows them as text to paste into your config file. That text leaves out `mount`, so keep your own `mount` line. More in the [dashboard README](../dashboard/README.md).
+
+## QR code settings
+
+Reads every QR code in the left picture. It works out where each one is from the size it was printed at. It has been tested with drawn codes only.
+
+**1. Measure your code** across its black area, without the white margin. All codes in view must be the same size. If the size is 10% wrong, every distance is 10% wrong. Keep a white margin at least four small squares wide around the code.
+
+**2. Build it in once, then start it:**
+
+```bash
+./docker.sh build --enable qr_codes --enable dashboard
+./docker.sh run --disable depth --enable qr_codes --enable dashboard --set qr_codes.size=<metres>
+```
+
+If you also use SLAM, add `--enable slam` to the build, because each build replaces the last one.
+
+**3. Check it.** On the web page, pick `/qr_codes/image` under **Views**. Each code has a green outline with its text and distance. Compare the distance with a tape measure.
+
+These go under `features: qr_codes: params:`. For one run, use `--set qr_codes.<setting>=<value>`:
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `size` | `0.10` | Metres, above 0 | Width of the code's black area |
+| `max_fps` | `10.0` | Above 0 | Most pictures read per second. Lower it to use less CPU |
+
+**How far away it can read** (*from drawn pictures, for a 10 cm code turned slightly away*):
+
+| Text in the code | At 640 × 480 | At 1280 × 960 |
+|---|---|---|
+| Short, about 12 letters | 1.0 m | 2.0 m |
+| A web address, about 40 letters | 0.8 m | 1.6 m |
+
+A code twice as wide can be read from twice as far. Short text helps too, because it needs fewer squares. Blur, poor light and steep angles shorten these distances.
+
+**Using the result in your own program**
+
+- `/qr_codes/detections` is a `vision_msgs/Detection3DArray`. For each code, `results[0].hypothesis.class_id` is the text and `results[0].pose.pose` is where it is.
+- The position is the code's centre, measured from the left camera: `x` is to the right, `y` is down and `z` is forward, in metres.
+- The direction the code faces is less exact than its position, most of all when it is small in the picture.
+- An empty list means no code was seen. If messages stop completely, the camera or this feature has stopped.
+- Anyone can print a QR code. Check the text before your program acts on it.
 
 ## Gesture settings
 
@@ -713,6 +792,13 @@ sed -i 's/^camera: .*/camera: test_pattern/' practice.yaml
 
 `test_pattern` accepts only `width`, `height`, `fps` and `board`. Remove any other line from `camera_params` in the practice file.
 
+**SLAM and 3D mapping.** `test_pattern` never moves, so use `test_room` instead: a camera that flies circles in a made-up room. It accepts only `width`, `height` and `fps`. Give it its own map file, so it doesn't mix with your real map:
+
+```bash
+sed 's/^camera: .*/camera: test_room/' config.yaml > practice_room.yaml
+./docker.sh run --config practice_room.yaml --enable dashboard --enable mapping_3d --set slam.database_path=~/.ros/practice.db
+```
+
 # ROS 2 topics
 
 A topic is a named stream of data that any ROS 2 program can read. These are the ones to use from your own programs:
@@ -722,6 +808,8 @@ A topic is a named stream of data that any ROS 2 program can read. These are the
 | `/stereo/left/image_raw`, `/stereo/right/image_raw` | Camera pictures | Camera |
 | `/stereo/left/camera_info`, `/stereo/right/camera_info` | Calibration values | Camera |
 | `/stereo/left/image_rect`, `/stereo/right/image_rect` | Straightened pictures | `rectify` |
+| `/qr_codes/detections` | What each QR code says and where it is. Empty when none is seen | `qr_codes` |
+| `/qr_codes/image` | The left picture with the codes outlined | `qr_codes` |
 | `/stereo/disparity` | Depth map, as the shift between the two pictures | `depth` |
 | `/stereo/points2` | Depth as 3D points | `depth` |
 | `/rtabmap/odom` | Where the drone is | `slam` |
@@ -734,6 +822,7 @@ A topic is a named stream of data that any ROS 2 program can read. These are the
 | `/gate/distance` | Metres to the nearest gate's centre. `nan` means no gate is seen | `gate_detection` |
 | `/gate/pose` | Where that gate is and which way it faces. Sent only while one is seen | `gate_detection` |
 | `/gate/image` | The left picture with the gate drawn on it | `gate_detection` |
+| `/mapping_3d/cloud` | The whole flight as 3D points | `mapping_3d` |
 
 To look at them while everything runs, use `./docker.sh shell` in a second terminal:
 

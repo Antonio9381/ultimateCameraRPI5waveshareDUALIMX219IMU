@@ -14,6 +14,7 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [x] Calibrate command with a web page and a printable board, tested with drawn pictures (not the Pi)
 - [x] Dashboard, tested with made-up pictures (not the Pi)
 - [x] `obstacle_detection` C++ node, tested with made-up depth (not the Pi)
+- [x] `mapping_3d` C++ node and SLAM memory limit, tested in a made-up room and corridor (not the Pi)
 
 ## Step 1: both cameras in ROS 2
 
@@ -46,8 +47,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [ ] C++ workspace, with one package per node we write
 - [ ] `/obstacles/scan` is published on the Pi. Record its speed and CPU use
 - [ ] Test `obstacle_detection` by hand against walls, poles and thin branches
-- [ ] `mapping_3d`: publish and save a 3D map from SLAM
-- [ ] Limit the map's memory use for long flights
+- [ ] `mapping_3d` maps a real room on the Pi. Compare the saved file with a tape measure
+- [ ] Record the memory and CPU use of SLAM and `mapping_3d` on a long flight, and tune `max_places`
 
 ## Step 5: racing gates
 
@@ -62,7 +63,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 
 ## Step 6: features that use one camera
 
-- [ ] `qr_codes`: read the code and its position
+- [x] `qr_codes`: read the code and its position, tested with drawn codes (not the Pi)
+- [ ] Print a code, compare `qr_codes` distances with a tape measure, and record its speed and CPU use on the Pi
 - [ ] `image_recognition`: choose a small model that runs on the Pi, with a suitable licence
 - [ ] `object_tracking`: follow a chosen object
 - [x] `gesture_recognition`: name hand gestures, tested with photos (not the Pi)

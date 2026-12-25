@@ -19,7 +19,7 @@ GAP = Duration(nanoseconds=3_000_000)     # the real cameras don't capture at th
 
 
 class FakeCamera(Node):
-    def __init__(self, width, height, fps, board):
+    def __init__(self, width, height, fps, board, focal=FOCAL):
         super().__init__("fake_camera")
         noise = np.random.default_rng(0).integers(0, 255, (height, width + SHIFT), np.uint8)
         texture = cv2.normalize(cv2.GaussianBlur(noise, (5, 5), 0), None, 0, 255, cv2.NORM_MINMAX)
@@ -31,10 +31,10 @@ class FakeCamera(Node):
             info = CameraInfo(height=height, width=width, distortion_model="plumb_bob")
             cx, cy = width / 2, height / 2
             info.d = [0.0] * 5
-            info.k = [FOCAL, 0.0, cx, 0.0, FOCAL, cy, 0.0, 0.0, 1.0]
+            info.k = [focal, 0.0, cx, 0.0, focal, cy, 0.0, 0.0, 1.0]
             info.r = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
-            info.p = [FOCAL, 0.0, cx, -FOCAL * BASELINE * index,
-                      0.0, FOCAL, cy, 0.0, 0.0, 0.0, 1.0, 0.0]
+            info.p = [focal, 0.0, cx, -focal * BASELINE * index,
+                      0.0, focal, cy, 0.0, 0.0, 0.0, 1.0, 0.0]
             image.header.frame_id = info.header.frame_id = f"camera_{side}_optical"
             self.sides.append((
                 image, self.create_publisher(Image, f"/stereo/{side}/image_raw", 1),

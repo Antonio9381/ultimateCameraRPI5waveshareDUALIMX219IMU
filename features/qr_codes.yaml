@@ -1,3 +1,10 @@
-# Placeholder. To build it: add packages, params and commands (see depth.yaml), then remove "planned".
+# Publishes /qr_codes/detections (what each code says and where it is) and /qr_codes/image.
 description: Read QR codes and where they are
-planned: true
+packages: [drone_camera_qr_codes]
+needs_calibration: true
+params:
+  size: 0.10                   # width of the printed code in metres, without its white margin
+  max_fps: 10.0                # most pictures read per second
+commands:
+  qr_codes: >-
+    ros2 run drone_camera_qr_codes qr_codes_node --ros-args -p size:={size} -p max_fps:={max_fps}
