@@ -1,34 +1,37 @@
 # Action plan
 
 **First version:** depth map, then SLAM.
-**Status:** the config file and launcher are written. Nothing has run on the Pi yet.
+**Status:** the config file and launcher are written. Nothing has run on the Pi yet. `todo.md` has the tasks for each step.
 
 ## Steps
 
-1. **Get both cameras into ROS 2 on the Pi.** Set up ROS 2, publish the left and right images, calibrate the pair, and measure how closely in time the two cameras capture.
-   - Done when: `run.py` publishes both images at a steady rate, the calibration is saved, and the time gap is recorded.
-2. **Depth map.** Run it from the config file and tune it.
-   - Done when: measured distances match a tape measure closely enough to use, with speed and CPU use recorded.
-3. **SLAM.** Run RTAB-Map from the config file, then try it with depth on.
-   - Done when: the tracked position follows a hand-carried test, with speed and CPU use recorded.
-4. **Other features and the public release.** Image recognition, object tracking, gestures and face recognition, plus the install script and docs.
-   - Done when: a new user can install and launch from the docs, and a table shows which features can run together.
+1. **Get both cameras into ROS 2 on the Pi.** Run ROS 2 in Docker, publish both images, calibrate the pair, and measure how closely in time the two cameras capture.
+2. **Depth map.** Run it from the config file, tune it and check it against a tape measure.
+3. **SLAM.** Track the drone's position, first alone, then with depth on.
+4. **Obstacle detection and 3D mapping.** These build on depth and SLAM.
+5. **Racing gates.** Find the pink gate and its distance quickly enough for fast flight.
+6. **QR codes, image recognition, object tracking, gestures and faces.** These work on one camera.
+7. **Processing node.** Take the drone's goal, read the features and publish a steering command for the flight repo.
+8. **Public release.** Install script, docs, and a table of which features can run together.
 
-**Later:** motion sensor node for better odometry, then the processing node that publishes steering commands for the flying repo.
+The dashboard is built alongside these steps. It starts with images and depth, and gains a panel as each feature arrives.
 
 ## Decided
 
 - The camera is the Waveshare IMX219-83.
 - The Pi keeps Raspberry Pi OS and runs ROS 2 in Docker.
+- Each camera function is its own ROS 2 node. Nodes we write are in C++.
 - This repo doesn't steer the drone yet.
-- Each camera function is its own ROS 2 node.
 
 ## Not decided yet
 
 - Keep every feature on `main` and let the config choose, instead of one branch per feature. Proposed.
+- Racing gates: spot the pink by colour in one camera, and work out distance from the gate's known size. Proposed. It needs the gate's width and height, and which parts are pink.
+- What the steering command looks like. It depends on what the flight repo accepts.
 
 ## Risks
 
 - **Camera sync:** poor sync would hurt depth and SLAM while the drone moves. Step 1 measures it.
+- **Rolling shutter:** the camera captures each frame line by line, so fast motion skews the picture. This limits how fast the drone can fly on camera data. Step 5 measures it.
 - **Pi 5 speed:** not every feature will be fast enough together. This is an estimate until measured.
 - **Licences:** YOLO is AGPL-3 and OpenVINS is GPL-3. Keep them optional if the repo should have a permissive licence.

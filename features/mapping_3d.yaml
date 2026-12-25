@@ -1,0 +1,4 @@
+# Placeholder. To build it: add packages, params and commands (see depth.yaml), then remove "planned".
+description: Build a 3D map while flying
+needs: [slam]
+planned: true

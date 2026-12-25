@@ -1,44 +1,87 @@
 # To do
 
+Work through the steps in order. Tick a task only after checking it works, on the Pi where hardware is involved.
+
 ## Done
 
-- [x] Config file (`config.yaml`)
+- [x] Research the camera and tools (`research.md`)
+- [x] Config file (`config.yaml`) with every planned feature listed
 - [x] Launcher (`run.py`) with camera and feature files
 - [x] Launcher tests, plus depth and SLAM started with made-up images on a PC (not the Pi)
 
 ## Step 1: both cameras in ROS 2
 
-- [ ] Pull `main` on the Pi
-- [ ] Set up ROS 2 Jazzy on the Pi in Docker
-- [ ] Build `camera_ros` with Raspberry Pi's libcamera fork
-- [ ] `python3 run.py --disable depth` shows both images
-- [ ] Check that left and right are not swapped
-- [ ] Calibrate and save `calibration/left.yaml` and `calibration/right.yaml`
+- [ ] Docker image with ROS 2 Jazzy, `camera_ros` and Raspberry Pi's libcamera
+- [ ] Pull `main` on the Pi and build the image
+- [ ] Both images arrive with depth turned off
+- [ ] Left and right are not swapped
+- [ ] Turn on libcamera's software sync, if `camera_ros` allows it
 - [ ] Measure the time gap between the two cameras
+- [ ] Calibrate and save `calibration/left.yaml` and `calibration/right.yaml`
 
 ## Step 2: depth map
 
-- [ ] `python3 run.py` publishes `/stereo/disparity` and `/stereo/points2`
-- [ ] Compare depth with a tape measure
-- [ ] Record speed and CPU use on the Pi
+- [ ] `/stereo/disparity` and `/stereo/points2` are published on the Pi
+- [ ] Compare depth with a tape measure at 1, 2, 3 and 5 m
+- [ ] Tune the depth params in `config.yaml`
+- [ ] Record speed and CPU use
 
 ## Step 3: SLAM
 
 - [ ] Set the camera's `mount` position in `config.yaml`
-- [ ] `python3 run.py --enable slam --disable depth` tracks a hand-carried test
-- [ ] Run depth and SLAM together, and record speed and CPU use
+- [ ] Position follows a hand-carried walk that returns to its start
+- [ ] A saved map can be reused (`localization: true`)
+- [ ] Record speed and CPU use, alone and with depth on
+- [ ] C++ node for the ICM20948 motion sensor at about 200 Hz
+- [ ] Feed the motion sensor into the position tracking and compare
 
-## Step 4: other features and release
+## Step 4: obstacles and 3D mapping
 
-- [ ] Image recognition
-- [ ] Object tracking with a selectable target
-- [ ] Gesture recognition
-- [ ] Face recognition
-- [ ] Table of features that can run together
+- [ ] C++ workspace, with one package per node we write
+- [ ] `obstacle_detection`: C++ node that reports the nearest obstacle in each direction from the depth map
+- [ ] Test it by hand against walls, poles and thin branches
+- [ ] `mapping_3d`: publish and save a 3D map from SLAM
+- [ ] Limit the map's memory use for long flights
+
+## Step 5: racing gates
+
+- [ ] Get the gate's width and height, and which parts are pink
+- [ ] Record test video of the gate in different light
+- [ ] Choose a faster camera mode, and check how much of the view it loses
+- [ ] `gate_detection`: C++ node that finds the pink corners
+- [ ] Work out distance and angle to the gate from its known size
+- [ ] Measure the delay from capture to result
+- [ ] Measure how speed and vibration affect the result, and set a safe speed limit
+
+## Step 6: features that use one camera
+
+- [ ] `qr_codes`: read the code and its position
+- [ ] `image_recognition`: choose a small model that runs on the Pi, with a suitable licence
+- [ ] `object_tracking`: follow a chosen object
+- [ ] `gesture_recognition`
+- [ ] `face_recognition`
+
+## Step 7: processing node
+
+- [ ] Agree the steering command with the flight repo
+- [ ] C++ node that takes the drone's goal and reads the feature nodes
+- [ ] Say "stop" when a feature it depends on goes quiet
+- [ ] Test on recorded data, then in simulation, before any real flight
+
+## Step 8: release
+
+- [ ] Measured table of which features can run together on the Pi
 - [ ] Install script that installs only what the config needs
 - [ ] README and setup guide
+- [ ] Choose a licence
+- [ ] How to add another camera
+- [ ] Tests run automatically on GitHub
 
-## Later
+## Dashboard (alongside the steps)
 
-- [ ] ROS 2 node for the ICM20948 motion sensor
-- [ ] Processing node that takes the goal and publishes the steering command
+- [ ] See both camera images live in a browser
+- [ ] See depth, position and map
+- [ ] Turn features on and off, and change their params
+- [ ] Show each feature's speed, and the Pi's CPU and temperature
+- [ ] Add a panel for each new feature as it is built
+- [ ] Check how much CPU the dashboard itself uses

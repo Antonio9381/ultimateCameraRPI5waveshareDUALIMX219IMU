@@ -21,6 +21,7 @@ Items marked *(proposed)* are not decided yet.
 - Each camera function is a ROS 2 node. Later, a processing node will take the drone's goal, read the feature nodes and publish a steering command.
 - This repo doesn't steer the drone yet. A separate repo flies the drone and will receive that command.
 - Everything stays on `main`, with one ROS 2 package per feature we write ourselves. Each drone installs and launches only what its config needs *(proposed, instead of a branch per feature)*.
+- Nodes we write ourselves are ROS 2 C++ (`rclcpp`), written as components so they can share images in one process without copying. `run.py` stays Python because it only launches things.
 - A feature that is off is never started.
 - Label speed and CPU figures as measured on the Pi or estimated.
 
@@ -36,6 +37,8 @@ Items marked *(proposed)* are not decided yet.
 - Alternative without Docker: the unofficial [rospian packages](https://github.com/rospian/rospian-repo) for Pi OS Trixie. They include `stereo_image_proc`, but not `camera_ros` or RTAB-Map, which would need building.
 - Depth uses `stereo_image_proc`. SLAM uses RTAB-Map.
 - ROS 2 programs on the same network see each other. Give each drone its own `ROS_DOMAIN_ID`, or their images will mix.
+
+- `gate_detection` is planned to use one camera and the gate's known size, not the depth map, because it must be fast *(proposed)*.
 
 ## Working files
 

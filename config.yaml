@@ -29,6 +29,10 @@ features:
       localization: false          # true = reuse the saved map instead of building one
 
   # Not built yet. The launcher stops with a message if you turn these on.
+  mapping_3d: {enabled: false}          # needs slam
+  obstacle_detection: {enabled: false}  # needs depth
+  gate_detection: {enabled: false}      # pink racing gates
+  qr_codes: {enabled: false}
   image_recognition: {enabled: false}
   object_tracking: {enabled: false}
   gesture_recognition: {enabled: false}
