@@ -21,6 +21,8 @@ Items marked *(proposed)* are not decided yet.
 - `Dockerfile`: builds the camera driver, then installs only the packages the config needs. A package in this repo is built when an enabled feature lists its name under `packages`. Its dependencies come from its `package.xml`.
 - `calibration/`: made on each drone and not in git, because every camera differs. It only fits the picture size it was made with, so calibrate again after changing `width`, `height` or `sensor_mode`.
 - `dashboard/`: the C++ web dashboard. See `dashboard/README.md`.
+- `obstacle_detection/`: the C++ obstacle node. In `/obstacles/scan`, `inf` means clear and `nan` means unknown. Whatever steers the drone must treat unknown as not safe.
+- `qr_codes/`: the C++ QR code node. `src/reader.cpp` finds and measures the codes and has no ROS in it.
 - `mapping_3d/`: the C++ map node. SLAM drops old places from memory (`max_places`), so this node fetches each place's points once, keeps them, and moves them when SLAM corrects a position.
 - `cameras/test_pattern.yaml`: made-up pictures, for working without a camera. `test_room.yaml` is a room the camera moves through, for SLAM and mapping.
 
@@ -46,7 +48,7 @@ Items marked *(proposed)* are not decided yet.
 - Depth uses `stereo_image_proc`. SLAM uses RTAB-Map.
 - ROS 2 programs on the same network see each other. Give each drone its own `ROS_DOMAIN_ID`, or their images will mix.
 
-- `gate_detection` is planned to use one camera and the gate's known size, not the depth map, because it must be fast *(proposed)*.
+- `gate_detection/` uses the left camera and the gate's known size, not the depth map, because it must be fast *(proposed)*. `src/detector.cpp` has no ROS in it. `gate_detection/test/test_gate_detection.py` runs the node on drawn gates.
 
 ## Working files
 

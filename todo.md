@@ -13,6 +13,7 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [x] Tests run automatically on GitHub
 - [x] Calibrate command with a web page and a printable board, tested with drawn pictures (not the Pi)
 - [x] Dashboard, tested with made-up pictures (not the Pi)
+- [x] `obstacle_detection` C++ node, tested with made-up depth (not the Pi)
 - [x] `mapping_3d` C++ node and SLAM memory limit, tested in a made-up room and corridor (not the Pi)
 
 ## Step 1: both cameras in ROS 2
@@ -44,8 +45,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 ## Step 4: obstacles and 3D mapping
 
 - [ ] C++ workspace, with one package per node we write
-- [ ] `obstacle_detection`: C++ node that reports the nearest obstacle in each direction from the depth map
-- [ ] Test it by hand against walls, poles and thin branches
+- [ ] `/obstacles/scan` is published on the Pi. Record its speed and CPU use
+- [ ] Test `obstacle_detection` by hand against walls, poles and thin branches
 - [ ] `mapping_3d` maps a real room on the Pi. Compare the saved file with a tape measure
 - [ ] Record the memory and CPU use of SLAM and `mapping_3d` on a long flight, and tune `max_places`
 
@@ -54,14 +55,16 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [ ] Get the gate's width and height, and which parts are pink
 - [ ] Record test video of the gate in different light
 - [ ] Choose a faster camera mode, and check how much of the view it loses
-- [ ] `gate_detection`: C++ node that finds the pink corners
-- [ ] Work out distance and angle to the gate from its known size
-- [ ] Measure the delay from capture to result
+- [x] `gate_detection`: C++ node that finds the pink corners, tested with drawn gates (not the Pi)
+- [x] Work out distance and angle to the gate from its known size, tested with drawn gates (not the Pi)
+- [ ] Set the pink range with the real gate, and compare distances with a tape measure
+- [ ] Measure the delay from capture to result on the Pi (the node prints it every 10 seconds)
 - [ ] Measure how speed and vibration affect the result, and set a safe speed limit
 
 ## Step 6: features that use one camera
 
-- [ ] `qr_codes`: read the code and its position
+- [x] `qr_codes`: read the code and its position, tested with drawn codes (not the Pi)
+- [ ] Print a code, compare `qr_codes` distances with a tape measure, and record its speed and CPU use on the Pi
 - [ ] `image_recognition`: choose a small model that runs on the Pi, with a suitable licence
 - [ ] `object_tracking`: follow a chosen object
 - [ ] `gesture_recognition`

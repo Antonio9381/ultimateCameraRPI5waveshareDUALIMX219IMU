@@ -8,7 +8,7 @@ This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tr
 
 - **[Part 1: First-time setup](#part-1-first-time-setup)**, done once: [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Check depth](#6-check-depth) · [7. Try SLAM](#7-try-slam) · [8. Choose what starts](#8-choose-what-starts)
 - **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
-- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings)
+- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings) · [QR codes](#qr-code-settings)
 - **More**: [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
 
 ---
@@ -453,17 +453,17 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 |---|---|---|---|
 | `depth` | Distance to everything in view, as a picture and as 3D points | Yes | On |
 | `slam` | Tracks the drone's position and builds a map | Yes | Off |
+| `gate_detection` | Finds pink racing gates and their distance, fast | Yes | Off |
 | `mapping_3d` | Builds a 3D map of the whole flight and saves it to a file. Starts `slam` itself | Yes | Off |
 | `dashboard` | Web page to watch and control everything | No | Off |
+| `obstacle_detection` | Distance to the nearest obstacle in each direction. Starts `depth` itself | Yes | Off |
+| `qr_codes` | Reads QR codes and measures where they are | Yes | Off |
 | `rectify` | Straightens the pictures. Depth and SLAM start it themselves, so you don't need to | Yes | Not listed |
 
 **Planned, not built yet.** The launcher stops with a message if you turn one of these on:
 
 | Feature | What it will do |
 |---|---|
-| `obstacle_detection` | Warn about obstacles and how far away they are |
-| `gate_detection` | Find pink racing gates and their distance |
-| `qr_codes` | Read QR codes and find where they are |
 | `image_recognition` | Name the objects in the picture |
 | `object_tracking` | Follow a chosen object |
 | `gesture_recognition` | Recognise hand gestures |
@@ -530,6 +530,103 @@ Keep `database_path` inside `~/.ros/`. Most other places inside Docker are delet
 
 If SLAM gets no pictures, compare `max_sync_gap` with the time that calibration reported. That report is in milliseconds: 0.02 seconds is 20 ms. Raising the setting lets SLAM run, but makes it less accurate while moving.
 
+## Obstacle detection settings
+
+It splits the camera's view into directions, like slices of a cake, and reports the nearest obstacle in each one. Build it in first, then start it:
+
+```bash
+./docker.sh build --enable slam --enable dashboard --enable obstacle_detection
+./docker.sh run --enable obstacle_detection --set obstacle_detection.<setting>=<value>
+```
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `max_range` | `5.0` | Metres, above `min_range` | Ignores anything further away. Depth is rough beyond 5 m |
+| `min_range` | `0.2` | Metres, above 0 | Ignores anything closer, such as the drone's own parts |
+| `sector_degrees` | `5.0` | 1 to 45 | Width of one direction. Smaller says more exactly where an obstacle is |
+| `height_above` | `0.3` | Metres, 0 or more | How far above the drone's centre something still counts as in the way |
+| `height_below` | `0.3` | Metres, 0 or more | The same, below the drone's centre. Too much, and the floor counts as an obstacle |
+| `min_points` | `40` | Whole number, 1 or more | How many depth pixels must agree. Lower finds thinner things but gives more false alarms |
+
+Set the [mount position](#mount-position) first. Distances are measured from the drone's centre, not from the camera or the propellers.
+
+**Read the result** in a second terminal, after `./docker.sh shell`:
+
+```bash
+ros2 topic echo /obstacles/scan --once
+```
+
+`ranges` lists the directions from right to left. The first is at `angle_min`, and each next one is `angle_increment` further left, in radians. Straight ahead is 0.
+
+| Value | Meaning |
+|---|---|
+| A number | Metres to the nearest obstacle |
+| `.inf` | Clear up to `max_range` |
+| `.nan` | **Unknown. Don't treat it as clear** |
+
+**What it can't see**
+
+- Blank walls, glass and dark places give no depth, so they show as unknown.
+- The camera looks only forward. Nothing is reported behind, beside, above or below the drone.
+- The left edge of the view, about 7° at the default settings (*calculated*), is always unknown, because the right camera can't see it. A higher `disparity_range` makes that strip wider.
+- Things closer than the [nearest distance depth can measure](#depth-settings), 0.42 m by default, usually show as unknown.
+- Heights are measured from the drone's own tilt. When it leans forward, the floor ahead can count as an obstacle.
+
+## Racing gate settings
+
+Finds a gate by its pink colour in the left picture, and works out the distance from the gate's real size. It works with a pink patch in each corner or with a whole pink frame. It has been tested with drawn gates only.
+
+**1. Measure your gate** from outer pink edge to outer pink edge, and put the size in `config.yaml`. If the size is 10% wrong, every distance is 10% wrong.
+
+```yaml
+  gate_detection:
+    enabled: true
+    params:
+      gate_width: 1.5
+      gate_height: 1.5
+```
+
+**2. Build and start it:**
+
+```bash
+./docker.sh build --enable gate_detection --enable dashboard
+./docker.sh run --disable depth --enable gate_detection --enable dashboard --set camera.fps=<fps>
+```
+
+| `<fps>` | When |
+|---|---|
+| `15` | First tests by hand |
+| `40` | Fast flight. At 10 m/s the drone moves 25 cm between pictures, instead of 67 cm at 15 |
+
+**3. Set the colour.** On the web page, pick `/gate/image` under **Views**. Everything that counts as pink is bright green, and a found gate has a white outline and its distance. Change the settings below until only the gate is green.
+
+**4. Check it with a tape measure** at a few distances.
+
+These go under `features: gate_detection: params:`. For one run, use `--set gate_detection.<setting>=<value>`:
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `gate_width`, `gate_height` | `1.5`, `1.5` | Metres, 0.05 to 20 | The gate's size between the outer edges of the pink parts |
+| `hue_min`, `hue_max` | `290`, `345` | 0 to 360 | The range of colours that count as pink, in degrees on a colour wheel. Purple is about 280, pink 330 and red 360. If `hue_min` is the larger one, the range passes through red |
+| `saturation_min` | `80` | 0 to 255 | Raise it to ignore pale colours. Lower it if the gate looks washed out |
+| `brightness_min` | `70` | 0 to 255 | Raise it to ignore dark colours. Lower it in poor light |
+| `min_area` | `12` | Pixels, 1 to 10000 | Smaller pink spots are ignored. Raise it if specks are picked up. Lower it to see gates further away |
+
+**Using the result in your flight program**
+
+- `/gate/pose` is measured from the left camera: `x` is to the right, `y` is down and `z` is forward, in metres. Use its `frame_id` with ROS 2's `tf2` to turn it into the drone's own directions.
+- Its time is when the picture was taken, so you can allow for how far the drone has moved since.
+- `/gate/distance` is sent for every picture. If it stops completely, the camera or this feature has stopped.
+- Results aren't smoothed. The flight program should ignore sudden jumps.
+- Every 10 seconds the terminal shows the pictures per second, and the time from taking the picture to the result.
+
+**What it can't do yet**
+
+- All four corners must be in view. With a 1.5 m gate straight ahead, that ends about 1.4 m away (*calculated*), so the drone flies the last part without it.
+- If two gates touch or overlap in the picture, their pink can run together. It then usually reports no gate, or is less exact.
+- A gate that isn't square needs the drone to roll less than 45°. A square gate gives the right position at any roll, but not the right direction.
+- Fast movement blurs and bends the picture. Start slowly, because the safe speed hasn't been measured.
+
 ## 3D mapping settings
 
 It collects everything SLAM has seen into one 3D map, and saves it as a file you can open on your computer. Build it in first, then start it:
@@ -583,6 +680,47 @@ These go under `features: dashboard: params:`. For one run:
 
 Changes made on the page last until you stop `run`. **Keep these settings** shows them as text to paste into your config file. That text leaves out `mount`, so keep your own `mount` line. More in the [dashboard README](../dashboard/README.md).
 
+## QR code settings
+
+Reads every QR code in the left picture. It works out where each one is from the size it was printed at. It has been tested with drawn codes only.
+
+**1. Measure your code** across its black area, without the white margin. All codes in view must be the same size. If the size is 10% wrong, every distance is 10% wrong. Keep a white margin at least four small squares wide around the code.
+
+**2. Build it in once, then start it:**
+
+```bash
+./docker.sh build --enable qr_codes --enable dashboard
+./docker.sh run --disable depth --enable qr_codes --enable dashboard --set qr_codes.size=<metres>
+```
+
+If you also use SLAM, add `--enable slam` to the build, because each build replaces the last one.
+
+**3. Check it.** On the web page, pick `/qr_codes/image` under **Views**. Each code has a green outline with its text and distance. Compare the distance with a tape measure.
+
+These go under `features: qr_codes: params:`. For one run, use `--set qr_codes.<setting>=<value>`:
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `size` | `0.10` | Metres, above 0 | Width of the code's black area |
+| `max_fps` | `10.0` | Above 0 | Most pictures read per second. Lower it to use less CPU |
+
+**How far away it can read** (*from drawn pictures, for a 10 cm code turned slightly away*):
+
+| Text in the code | At 640 × 480 | At 1280 × 960 |
+|---|---|---|
+| Short, about 12 letters | 1.0 m | 2.0 m |
+| A web address, about 40 letters | 0.8 m | 1.6 m |
+
+A code twice as wide can be read from twice as far. Short text helps too, because it needs fewer squares. Blur, poor light and steep angles shorten these distances.
+
+**Using the result in your own program**
+
+- `/qr_codes/detections` is a `vision_msgs/Detection3DArray`. For each code, `results[0].hypothesis.class_id` is the text and `results[0].pose.pose` is where it is.
+- The position is the code's centre, measured from the left camera: `x` is to the right, `y` is down and `z` is forward, in metres.
+- The direction the code faces is less exact than its position, most of all when it is small in the picture.
+- An empty list means no code was seen. If messages stop completely, the camera or this feature has stopped.
+- Anyone can print a QR code. Check the text before your program acts on it.
+
 ---
 
 # Practise without a camera
@@ -624,10 +762,17 @@ A topic is a named stream of data that any ROS 2 program can read. These are the
 | `/stereo/left/image_raw`, `/stereo/right/image_raw` | Camera pictures | Camera |
 | `/stereo/left/camera_info`, `/stereo/right/camera_info` | Calibration values | Camera |
 | `/stereo/left/image_rect`, `/stereo/right/image_rect` | Straightened pictures | `rectify` |
+| `/qr_codes/detections` | What each QR code says and where it is. Empty when none is seen | `qr_codes` |
+| `/qr_codes/image` | The left picture with the codes outlined | `qr_codes` |
 | `/stereo/disparity` | Depth map, as the shift between the two pictures | `depth` |
 | `/stereo/points2` | Depth as 3D points | `depth` |
 | `/rtabmap/odom` | Where the drone is | `slam` |
+| `/obstacles/scan` | Distance to the nearest obstacle in each direction | `obstacle_detection` |
+| `/obstacles/points` | The same obstacles as 3D points | `obstacle_detection` |
 | `/rtabmap/map` | The map from above | `slam` |
+| `/gate/distance` | Metres to the nearest gate's centre. `nan` means no gate is seen | `gate_detection` |
+| `/gate/pose` | Where that gate is and which way it faces. Sent only while one is seen | `gate_detection` |
+| `/gate/image` | The left picture with the gate drawn on it | `gate_detection` |
 | `/mapping_3d/cloud` | The whole flight as 3D points | `mapping_3d` |
 
 To look at them while everything runs, use `./docker.sh shell` in a second terminal:

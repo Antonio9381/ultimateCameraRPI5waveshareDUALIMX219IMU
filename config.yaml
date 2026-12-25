@@ -36,6 +36,13 @@ features:
       max_points: 2000000          # a full map loses detail instead of growing
       save_every: 60.0             # seconds. 0 = save only when asked
 
+  # Reads QR codes and measures where they are. Every distance depends on the size.
+  qr_codes:
+    enabled: false
+    params:
+      size: 0.10                   # width of the printed code in metres, without its white margin
+      max_fps: 10.0                # most pictures read per second
+
   # Web page at http://<the Pi's address>:8080. Anyone on the same network can open it.
   dashboard:
     enabled: false
@@ -44,10 +51,23 @@ features:
       max_fps: 10                  # most pictures per second sent for each view
       allow_control: true          # false = view only
 
+  # Nearest obstacle in each direction. Turns depth on too.
+  obstacle_detection:
+    enabled: false
+    params:
+      max_range: 5.0               # metres
+      height_above: 0.3            # metres above and below the drone's centre that count
+      height_below: 0.3
+
+  # Finds pink racing gates and their distance. Measure your gate first, because every
+  # distance depends on its size.
+  gate_detection:
+    enabled: false
+    params:
+      gate_width: 1.5              # metres between the outer edges of the pink parts
+      gate_height: 1.5
+
   # Not built yet. The launcher stops with a message if you turn these on.
-  obstacle_detection: {enabled: false}  # needs depth
-  gate_detection: {enabled: false}      # pink racing gates
-  qr_codes: {enabled: false}
   image_recognition: {enabled: false}
   object_tracking: {enabled: false}
   gesture_recognition: {enabled: false}

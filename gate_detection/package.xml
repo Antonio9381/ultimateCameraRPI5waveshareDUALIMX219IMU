@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>drone_camera_gate_detection</name>
+  <version>0.1.0</version>
+  <description>Finds pink racing gates and their distance from one camera</description>
+  <maintainer email="antonio9381@users.noreply.github.com">Antonio9381</maintainer>
+  <license>TODO: the repository has no licence yet</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>geometry_msgs</depend>
+  <depend>libopencv-dev</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>tf2</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
