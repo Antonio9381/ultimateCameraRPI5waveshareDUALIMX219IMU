@@ -41,11 +41,22 @@ WIDTH, HEIGHT = 640, 480
 LEFT, RIGHT = (60, 120), (400, 200)
 
 
+def download(url):
+    for wait in (2, 5, 15, 30):  # the server is sometimes busy for a moment
+        try:
+            with urllib.request.urlopen(url, timeout=60) as answer:
+                return answer.read()
+        except OSError as error:
+            print(f"{error}. Trying again in {wait} seconds", file=sys.stderr)
+            time.sleep(wait)
+    with urllib.request.urlopen(url, timeout=60) as answer:
+        return answer.read()
+
+
 def load_photos():
     photos = {}
     for name, (file, digest) in PHOTOS.items():
-        with urllib.request.urlopen(PHOTOS_URL + file, timeout=60) as answer:
-            data = answer.read()
+        data = download(PHOTOS_URL + file)
         if hashlib.sha256(data).hexdigest() != digest:
             raise RuntimeError(f"{file} is not the expected photo")
         photos[name] = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
