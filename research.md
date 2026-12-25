@@ -65,7 +65,7 @@ The nearest measurable distance is about 0.4 m with a 64-pixel search range. Pla
 | Visual odometry | Yes | RTAB-Map `stereo_odometry` | Doesn't need the IMU |
 | Odometry with the IMU | Likely, with setup work | OpenVINS | Needs careful camera and IMU calibration |
 | SLAM | Yes, at a reduced rate | RTAB-Map | See the numbers below |
-| Object detection and tracking | Yes, one camera is enough | [YOLO26n](https://docs.ultralytics.com/guides/raspberry-pi) | 65 ms per image on a Pi 5 (about 15 per second, before other work). AGPL-3 or paid licence. |
+| Object detection and tracking | Yes, one camera is enough | [YOLO26n](https://docs.ultralytics.com/guides/raspberry-pi) | 65 ms per image on a Pi 5 (about 15 per second, before other work). AGPL-3 or paid licence. Built with [EfficientDet-Lite0](https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0) instead, because its Apache 2.0 licence leaves your choice of licence open. |
 | Gesture recognition | Yes | [MediaPipe](https://developers.google.com/edge/mediapipe/solutions/vision/gesture_recognizer) | People [run it on a Pi](https://randomnerdtutorials.com/install-mediapipe-raspberry-pi/). Speed not checked. |
 | Face detection and recognition | Likely | [OpenCV Zoo](https://github.com/opencv/opencv_zoo) | Used by `face_recognition`: YuNet finds faces (MIT) and SFace compares them (Apache 2.0). On a Pi 4 they take 6 ms (160 × 120 picture) and 69 ms per face ([benchmark](https://github.com/opencv/opencv_zoo/blob/main/benchmark/README.md)). Speed on a Pi 5 not found. SFace learned from [public collections of web photos](https://arxiv.org/abs/2205.12010), so check that this suits you before selling a product with it. |
 

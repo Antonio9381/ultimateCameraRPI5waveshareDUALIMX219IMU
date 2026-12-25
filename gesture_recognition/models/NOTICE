@@ -1,0 +1,7 @@
+The three .onnx files are Google's MediaPipe hand gesture recogniser, under the Apache License 2.0
+(see LICENSE). They come from this file, version 1 of the float16 model:
+
+https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task
+
+Changes: converted from TFLite to ONNX with tf2onnx 1.18.0, keeping the 16-bit weights.
+gesture.onnx joins the gesture embedder and the gesture classifier into one model.

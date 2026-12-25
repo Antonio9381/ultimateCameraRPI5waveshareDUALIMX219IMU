@@ -1,3 +1,12 @@
-# Placeholder. To build it: add packages, params and commands (see depth.yaml), then remove "planned".
-description: Follow a chosen object
-planned: true
+# Publishes /object_tracking/tracks (every chosen object, numbered), /object_tracking/target
+# (the one being followed) and /object_tracking/image. Adds positions when depth is on.
+description: Follow the chosen objects
+packages: [drone_camera_recognition]
+needs: [image_recognition]
+params:
+  objects: person              # names separated by commas, or all. docs/guide.md lists the names
+  lost_time: 1.0               # seconds an object may be hidden and keep its number
+commands:
+  object_tracking: >-
+    ros2 run drone_camera_recognition tracking_node --ros-args -p "objects:={objects}"
+    -p lost_time:={lost_time}
