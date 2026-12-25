@@ -27,6 +27,14 @@ features:
     enabled: false
     params:
       localization: false          # true = reuse the saved map instead of building one
+      max_places: 600              # places SLAM keeps in memory. 0 = no limit
+
+  # 3D map of the whole flight, saved in data/maps/. Turns SLAM on too.
+  mapping_3d:
+    enabled: false
+    params:
+      max_points: 2000000          # a full map loses detail instead of growing
+      save_every: 60.0             # seconds. 0 = save only when asked
 
   # Web page at http://<the Pi's address>:8080. Anyone on the same network can open it.
   dashboard:
@@ -37,7 +45,6 @@ features:
       allow_control: true          # false = view only
 
   # Not built yet. The launcher stops with a message if you turn these on.
-  mapping_3d: {enabled: false}          # needs slam
   obstacle_detection: {enabled: false}  # needs depth
   gate_detection: {enabled: false}      # pink racing gates
   qr_codes: {enabled: false}

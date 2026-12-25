@@ -6,6 +6,7 @@ needs_calibration: true
 params:
   localization: false
   database_path: ~/.ros/rtabmap.db
+  max_places: 600              # places kept in memory. Older ones stay in the database. 0 = no limit
   max_sync_gap: 0.02           # seconds allowed between the left and right image
 commands:
   slam: >-
@@ -13,3 +14,4 @@ commands:
     frame_id:=base_link stereo_namespace:=/stereo left_image_topic:=/stereo/left/image_rect
     approx_sync:=true approx_sync_max_interval:={max_sync_gap}
     localization:={localization} database_path:={database_path}
+    "args:=--Rtabmap/MemoryThr {max_places}"

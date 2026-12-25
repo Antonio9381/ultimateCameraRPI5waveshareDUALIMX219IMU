@@ -8,7 +8,7 @@ This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tr
 
 - **[Part 1: First-time setup](#part-1-first-time-setup)**, done once: [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Check depth](#6-check-depth) · [7. Try SLAM](#7-try-slam) · [8. Choose what starts](#8-choose-what-starts)
 - **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
-- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Dashboard](#dashboard-settings)
+- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings)
 - **More**: [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
 
 ---
@@ -453,6 +453,7 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 |---|---|---|---|
 | `depth` | Distance to everything in view, as a picture and as 3D points | Yes | On |
 | `slam` | Tracks the drone's position and builds a map | Yes | Off |
+| `mapping_3d` | Builds a 3D map of the whole flight and saves it to a file. Starts `slam` itself | Yes | Off |
 | `dashboard` | Web page to watch and control everything | No | Off |
 | `rectify` | Straightens the pictures. Depth and SLAM start it themselves, so you don't need to | Yes | Not listed |
 
@@ -461,7 +462,6 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 | Feature | What it will do |
 |---|---|
 | `obstacle_detection` | Warn about obstacles and how far away they are |
-| `mapping_3d` | Build a 3D map while flying |
 | `gate_detection` | Find pink racing gates and their distance |
 | `qr_codes` | Read QR codes and find where they are |
 | `image_recognition` | Name the objects in the picture |
@@ -521,11 +521,49 @@ These go under `features: slam: params:`. For one run:
 |---|---|---|---|
 | `localization` | `false` | `true` or `false` | `false` builds or extends the map. `true` finds the position in a saved map without changing it |
 | `database_path` | `~/.ros/rtabmap.db` | `~/.ros/<name>.db` | Which map file to use. Give each place its own name. The file appears in the repo's `data/` folder |
+| `max_places` | `600` | Whole number, 0 or more | How many places SLAM keeps in memory. It adds up to one a second while moving. `0` means no limit |
 | `max_sync_gap` | `0.02` | Seconds, above 0 | Longest time allowed between the left and right picture. Pairs further apart are skipped |
 
 Keep `database_path` inside `~/.ros/`. Most other places inside Docker are deleted when it stops.
 
+**About `max_places`:** without a limit, memory grows for as long as the drone explores, by 1 to 1.5 MB for each place (*measured on a PC with made-up pictures*). At 600 that is up to about 1 GB. Older places stay in the map file, and SLAM can load them again when the drone comes back. Meanwhile they disappear from SLAM's own map topics, such as `/rtabmap/map`, so use [3D mapping](#3d-mapping-settings) to see the whole flight.
+
 If SLAM gets no pictures, compare `max_sync_gap` with the time that calibration reported. That report is in milliseconds: 0.02 seconds is 20 ms. Raising the setting lets SLAM run, but makes it less accurate while moving.
+
+## 3D mapping settings
+
+It collects everything SLAM has seen into one 3D map, and saves it as a file you can open on your computer. Build it in first, then start it:
+
+```bash
+./docker.sh build --enable dashboard --enable mapping_3d
+./docker.sh run --enable dashboard --enable mapping_3d --set mapping_3d.<setting>=<value>
+```
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `voxel_size` | `0.05` | Metres, 0.05 or more | Distance between points. Higher makes a smaller, rougher map |
+| `max_points` | `2000000` | Whole number, 1000 or more | Most points kept. When the map is full, it loses detail everywhere instead of growing or losing an area |
+| `publish_every` | `2.0` | Seconds, 0.1 or more | Shortest time between updates of the live map |
+| `save_every` | `60.0` | Seconds, 0 or more | How often the file is updated. It is also saved when you stop. `0` saves only when you ask |
+| `save_folder` | `~/.ros/maps` | `~/.ros/<folder>` | Where the files go. `~/.ros` is the repo's `data/` folder |
+
+**See it live:** on the dashboard, pick **3D map of the whole flight** in the 3D view.
+
+**Open the file:** look in `data/maps/`. Each run gets its own file, named after the time of its first save, in UTC. If SLAM loses its position and starts an unconnected map, that map gets a file of its own. Copy one to your computer, and open it with [CloudCompare](https://www.cloudcompare.org/) or [MeshLab](https://www.meshlab.net/), which are free:
+
+```bash
+scp <user>@<pi-address>:ultimateCameraRPI5waveshareDUALIMX219IMU/data/maps/<file>.ply .
+```
+
+**Save right now**, in a second terminal after `./docker.sh shell`:
+
+```bash
+ros2 service call /mapping_3d/save std_srvs/srv/Trigger
+```
+
+**Memory:** the node used at most 350 MB with a full map of 2,000,000 points (*measured on a PC*).
+
+**What to expect:** the map is only as good as the depth and position behind it. Points further than 5 m from the camera are left out. Things that move leave traces. The points are shades of grey, not colour.
 
 ## Dashboard settings
 
@@ -570,6 +608,13 @@ sed -i 's/^camera: .*/camera: test_pattern/' practice.yaml
 
 `test_pattern` accepts only `width`, `height`, `fps` and `board`. Remove any other line from `camera_params` in the practice file.
 
+**SLAM and 3D mapping.** `test_pattern` never moves, so use `test_room` instead: a camera that flies circles in a made-up room. It accepts only `width`, `height` and `fps`. Give it its own map file, so it doesn't mix with your real map:
+
+```bash
+sed 's/^camera: .*/camera: test_room/' config.yaml > practice_room.yaml
+./docker.sh run --config practice_room.yaml --enable dashboard --enable mapping_3d --set slam.database_path=~/.ros/practice.db
+```
+
 # ROS 2 topics
 
 A topic is a named stream of data that any ROS 2 program can read. These are the ones to use from your own programs:
@@ -583,6 +628,7 @@ A topic is a named stream of data that any ROS 2 program can read. These are the
 | `/stereo/points2` | Depth as 3D points | `depth` |
 | `/rtabmap/odom` | Where the drone is | `slam` |
 | `/rtabmap/map` | The map from above | `slam` |
+| `/mapping_3d/cloud` | The whole flight as 3D points | `mapping_3d` |
 
 To look at them while everything runs, use `./docker.sh shell` in a second terminal:
 

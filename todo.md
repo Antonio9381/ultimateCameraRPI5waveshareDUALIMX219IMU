@@ -13,6 +13,7 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [x] Tests run automatically on GitHub
 - [x] Calibrate command with a web page and a printable board, tested with drawn pictures (not the Pi)
 - [x] Dashboard, tested with made-up pictures (not the Pi)
+- [x] `mapping_3d` C++ node and SLAM memory limit, tested in a made-up room and corridor (not the Pi)
 
 ## Step 1: both cameras in ROS 2
 
@@ -45,8 +46,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [ ] C++ workspace, with one package per node we write
 - [ ] `obstacle_detection`: C++ node that reports the nearest obstacle in each direction from the depth map
 - [ ] Test it by hand against walls, poles and thin branches
-- [ ] `mapping_3d`: publish and save a 3D map from SLAM
-- [ ] Limit the map's memory use for long flights
+- [ ] `mapping_3d` maps a real room on the Pi. Compare the saved file with a tape measure
+- [ ] Record the memory and CPU use of SLAM and `mapping_3d` on a long flight, and tune `max_places`
 
 ## Step 5: racing gates
 
