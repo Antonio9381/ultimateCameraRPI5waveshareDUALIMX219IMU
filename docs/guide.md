@@ -8,7 +8,7 @@ This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tr
 
 - **[Part 1: First-time setup](#part-1-first-time-setup)**, done once: [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Check depth](#6-check-depth) · [7. Try SLAM](#7-try-slam) · [8. Choose what starts](#8-choose-what-starts)
 - **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
-- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Racing gates](#racing-gate-settings) · [Dashboard](#dashboard-settings)
+- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [Dashboard](#dashboard-settings)
 - **More**: [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
 
 ---
@@ -455,13 +455,13 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 | `slam` | Tracks the drone's position and builds a map | Yes | Off |
 | `gate_detection` | Finds pink racing gates and their distance, fast | Yes | Off |
 | `dashboard` | Web page to watch and control everything | No | Off |
+| `obstacle_detection` | Distance to the nearest obstacle in each direction. Starts `depth` itself | Yes | Off |
 | `rectify` | Straightens the pictures. Depth and SLAM start it themselves, so you don't need to | Yes | Not listed |
 
 **Planned, not built yet.** The launcher stops with a message if you turn one of these on:
 
 | Feature | What it will do |
 |---|---|
-| `obstacle_detection` | Warn about obstacles and how far away they are |
 | `mapping_3d` | Build a 3D map while flying |
 | `qr_codes` | Read QR codes and find where they are |
 | `image_recognition` | Name the objects in the picture |
@@ -526,6 +526,48 @@ These go under `features: slam: params:`. For one run:
 Keep `database_path` inside `~/.ros/`. Most other places inside Docker are deleted when it stops.
 
 If SLAM gets no pictures, compare `max_sync_gap` with the time that calibration reported. That report is in milliseconds: 0.02 seconds is 20 ms. Raising the setting lets SLAM run, but makes it less accurate while moving.
+
+## Obstacle detection settings
+
+It splits the camera's view into directions, like slices of a cake, and reports the nearest obstacle in each one. Build it in first, then start it:
+
+```bash
+./docker.sh build --enable slam --enable dashboard --enable obstacle_detection
+./docker.sh run --enable obstacle_detection --set obstacle_detection.<setting>=<value>
+```
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `max_range` | `5.0` | Metres, above `min_range` | Ignores anything further away. Depth is rough beyond 5 m |
+| `min_range` | `0.2` | Metres, above 0 | Ignores anything closer, such as the drone's own parts |
+| `sector_degrees` | `5.0` | 1 to 45 | Width of one direction. Smaller says more exactly where an obstacle is |
+| `height_above` | `0.3` | Metres, 0 or more | How far above the drone's centre something still counts as in the way |
+| `height_below` | `0.3` | Metres, 0 or more | The same, below the drone's centre. Too much, and the floor counts as an obstacle |
+| `min_points` | `40` | Whole number, 1 or more | How many depth pixels must agree. Lower finds thinner things but gives more false alarms |
+
+Set the [mount position](#mount-position) first. Distances are measured from the drone's centre, not from the camera or the propellers.
+
+**Read the result** in a second terminal, after `./docker.sh shell`:
+
+```bash
+ros2 topic echo /obstacles/scan --once
+```
+
+`ranges` lists the directions from right to left. The first is at `angle_min`, and each next one is `angle_increment` further left, in radians. Straight ahead is 0.
+
+| Value | Meaning |
+|---|---|
+| A number | Metres to the nearest obstacle |
+| `.inf` | Clear up to `max_range` |
+| `.nan` | **Unknown. Don't treat it as clear** |
+
+**What it can't see**
+
+- Blank walls, glass and dark places give no depth, so they show as unknown.
+- The camera looks only forward. Nothing is reported behind, beside, above or below the drone.
+- The left edge of the view, about 7° at the default settings (*calculated*), is always unknown, because the right camera can't see it. A higher `disparity_range` makes that strip wider.
+- Things closer than the [nearest distance depth can measure](#depth-settings), 0.42 m by default, usually show as unknown.
+- Heights are measured from the drone's own tilt. When it leans forward, the floor ahead can count as an obstacle.
 
 ## Racing gate settings
 
@@ -637,6 +679,8 @@ A topic is a named stream of data that any ROS 2 program can read. These are the
 | `/stereo/disparity` | Depth map, as the shift between the two pictures | `depth` |
 | `/stereo/points2` | Depth as 3D points | `depth` |
 | `/rtabmap/odom` | Where the drone is | `slam` |
+| `/obstacles/scan` | Distance to the nearest obstacle in each direction | `obstacle_detection` |
+| `/obstacles/points` | The same obstacles as 3D points | `obstacle_detection` |
 | `/rtabmap/map` | The map from above | `slam` |
 | `/gate/distance` | Metres to the nearest gate's centre. `nan` means no gate is seen | `gate_detection` |
 | `/gate/pose` | Where that gate is and which way it faces. Sent only while one is seen | `gate_detection` |
