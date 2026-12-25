@@ -5,6 +5,7 @@
   python3 run.py --dry-run              print the commands without starting them
   python3 run.py --check                check that this machine is ready, then stop
   python3 run.py --list                 show the features and their params
+  python3 run.py --packages             print the ROS 2 packages the config needs
   python3 run.py --enable slam --disable depth
   python3 run.py --set depth.disparity_range=96 --set camera.fps=10
 
@@ -212,7 +213,8 @@ def find_problems(plan):
     for package in plan["packages"]:
         found = subprocess.run(["ros2", "pkg", "prefix", package], capture_output=True)
         if found.returncode:
-            problems.append(f"ROS 2 package '{package}' is not installed")
+            problems.append(f"ROS 2 package '{package}' is not installed. In Docker, run "
+                            "./docker.sh build again with the same options.")
     for path in plan["calibration"]:
         if not path.is_file():
             problems.append(f"Calibration file is missing: {path}")
@@ -299,6 +301,7 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="print the commands only")
     mode.add_argument("--check", action="store_true", help="check this machine only")
+    mode.add_argument("--packages", action="store_true", help="print the needed ROS 2 packages")
     mode.add_argument("--list", action="store_true", help="show features and params")
     args = parser.parse_args(argv)
 
@@ -312,6 +315,9 @@ def main(argv=None):
         print(f"Config error: {err}", file=sys.stderr)
         return 2
 
+    if args.packages:
+        print("\n".join(plan["packages"]))
+        return 0
     print(f"Camera: {plan['camera']}")
     print(f"Features: {', '.join(plan['features']) or 'none (camera only)'}", flush=True)
     if args.dry_run:

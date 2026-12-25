@@ -1,0 +1,6 @@
+.git
+data
+dashboard
+calibration
+__pycache__
+*.md
