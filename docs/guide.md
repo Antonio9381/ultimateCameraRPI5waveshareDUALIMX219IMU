@@ -1,0 +1,557 @@
+# Setup and configuration guide
+
+This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tracking the drone's position while building a map), then lists every setting you can change.
+
+**What has been tested:** the software builds and passes its tests on GitHub's machines, which use the same processor type as the Pi, with made-up pictures. It hasn't been confirmed on a real Pi with the real camera. Numbers marked *calculated* come from the camera's specifications, not from a measurement.
+
+**How to read the commands:** replace anything in `<angle brackets>`, brackets included. The table under the command lists what can go there. Run everything on the Pi, from the repo folder, unless a step says otherwise.
+
+- [Quick reference](#quick-reference)
+- **Set up:** [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Run depth](#6-run-depth) · [7. Run SLAM](#7-run-slam)
+- **Configure:** [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Dashboard](#dashboard-settings)
+- [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
+
+## Quick reference
+
+Once everything is set up, these are the commands you will use most:
+
+```bash
+./docker.sh run                                      # start what config.yaml turns on
+./docker.sh run --enable slam --enable dashboard     # also start SLAM and the web page, this time only
+./docker.sh calibrate --square 25                    # calibrate again
+./docker.sh shell                                    # a terminal with the ros2 command
+```
+
+`Ctrl+C` stops `run` and `calibrate`. Type `exit` to leave the shell.
+
+---
+
+# Set up
+
+You need:
+
+- Raspberry Pi 5 with 64-bit Raspberry Pi OS and an internet connection
+- Waveshare IMX219-83 stereo camera, with both cables connected to the Pi's two camera ports
+- A printer, a ruler, and something flat and rigid such as glass or thick board
+- A computer or phone on the same network, to open the web pages
+
+## 1. Prepare the Pi
+
+You can do all of this over SSH from your computer.
+
+**Check that Pi OS is 64-bit.** This should print `aarch64`:
+
+```bash
+uname -m
+```
+
+**Check that the Pi sees both cameras.** The list should have two `imx219` entries, numbered 0 and 1:
+
+```bash
+rpicam-hello --list-cameras
+```
+
+If it shows fewer than two, open the Pi's boot settings with `sudo nano /boot/firmware/config.txt`. Change `camera_auto_detect=1` to `camera_auto_detect=0`, then add these lines at the end ([Waveshare's instructions](https://waveshare.com/wiki/Pi5-IMX219)):
+
+```
+dtoverlay=imx219,cam0
+dtoverlay=imx219,cam1
+```
+
+Restart with `sudo reboot` and check again. If a camera is still missing, turn the Pi off and reseat its cable.
+
+**Install Docker.** Docker runs ROS 2 in its own box, so Pi OS stays as it is:
+
+```bash
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker $USER
+```
+
+The last line lets you use Docker without `sudo`. Log out and back in for it to take effect, then check with `docker run --rm hello-world`.
+
+## 2. Get the code
+
+```bash
+git clone https://github.com/Antonio9381/ultimateCameraRPI5waveshareDUALIMX219IMU.git
+cd ultimateCameraRPI5waveshareDUALIMX219IMU
+```
+
+If you already have it, run `git pull` in that folder instead.
+
+## 3. Build
+
+This installs ROS 2, the camera driver, depth, SLAM and the dashboard into one Docker image:
+
+```bash
+./docker.sh build --enable slam --enable dashboard
+```
+
+The first build is slow because it compiles the camera driver. Later builds reuse most of it.
+
+`--enable` here only *installs* a feature. What *starts* is decided by `config.yaml` and the options you give `run`. To keep the image smaller, leave out a feature you don't want.
+
+**When to build again**
+
+| You did this | Build again? |
+|---|---|
+| Changed a setting's value | No |
+| Turned on a feature that wasn't in the last build | Yes |
+| Ran `git pull` | Yes |
+
+Each build replaces the last one, so give the same `--enable` options every time.
+
+## 4. Test the cameras
+
+Depth can't start until the cameras are calibrated, so start the cameras alone, with the web page:
+
+```bash
+./docker.sh run --disable depth --enable dashboard
+```
+
+Find the Pi's address by running `hostname -I` in a second terminal. Use the first address it prints, and open this on your computer:
+
+```
+http://<pi-address>:8080
+```
+
+Check three things:
+
+1. **Both pictures arrive.** Pick the left and right `image_raw` pictures under **Views**.
+2. **The speed is right.** The status at the top should show about 15 pictures per second for each camera.
+3. **Left is left.** Cover the lens on the drone's left side, as seen from behind the drone. The *left* picture should go dark.
+
+If the right picture goes dark instead, swap the cameras in `config.yaml`:
+
+```yaml
+camera_params:
+  left_camera: 1
+  right_camera: 0
+```
+
+**The same check without the web page:** run `./docker.sh shell` in a second terminal, then:
+
+```bash
+ros2 topic hz /stereo/<side>/image_raw
+```
+
+| `<side>` | What it measures |
+|---|---|
+| `left` | Pictures per second from the left camera |
+| `right` | Pictures per second from the right camera |
+
+Press `Ctrl+C` in the first terminal when you are done. Calibration needs the cameras to be free.
+
+## 5. Calibrate
+
+Depth works by comparing the two pictures. Calibration measures how each lens bends the picture and exactly how the two cameras sit relative to each other. Every camera is slightly different, so do this once for each one.
+
+### Prepare the board
+
+1. Print [checkerboard_a4.pdf](checkerboard_a4.pdf) on A4 at **100% scale**, not "fit to page".
+2. Glue it to something flat and rigid. A bent board spoils the result.
+3. Measure across several squares with a ruler and divide by the number of squares. It should be about 25 mm. Use your measured number, because an error here makes every distance wrong by the same percentage.
+
+### Run it
+
+```bash
+./docker.sh calibrate --square <mm>
+```
+
+| `<mm>` | When |
+|---|---|
+| `25` | The squares measure exactly 25 mm |
+| Your number, such as `24.6` | They measure anything else. Decimals are fine |
+
+It prints a web address ending in `:8090`. Open it on your computer or phone. The page shows both cameras and tells you what to do.
+
+1. Keep the camera still and move the **board**.
+2. Hold the whole board in view of both cameras. Coloured lines appear on it when it is found.
+3. Hold it still until the page says **Picture taken**, then move to a new place.
+4. Follow the hints until every bar is full:
+
+| Bar | What to do |
+|---|---|
+| Pictures | At least 20 pictures. More is better, up to 60 |
+| Side to side | Move the board to the left and right edges |
+| Up and down | Move it to the top and bottom |
+| Near and far | Move it closer, then further away |
+| Tilt | Turn one side towards the camera, then the top |
+
+It calculates and saves by itself when all the bars are full. **Finish now** saves early, once you have 20 pictures. **Start again** throws the pictures away. Use bright, even light so the pictures aren't blurred.
+
+### Check the result
+
+| Result | Good | What it means if it isn't |
+|---|---|---|
+| Pictures line up to within | Under 0.5 pixels | 0.5 to 1.0 is saved but gives rougher depth. Above 1.0 isn't saved: check the board is flat and the light is good |
+| Distance between the lenses | About 60 mm | More than 10% off isn't saved: check the `--square` number |
+| Time between the left and right picture | As small as possible | A large gap hurts depth and SLAM while the drone moves. Write this number down |
+
+The result goes into `calibration/left.yaml` and `calibration/right.yaml`, where `run` looks for it. If you calibrate again, the previous files are kept with `.bak` added. They belong to this one camera and aren't uploaded to GitHub.
+
+**Calibrate again if** a lens is knocked or refocused, or if you change `width`, `height`, `sensor_mode`, or which camera is left and right.
+
+### All calibration options
+
+```bash
+./docker.sh calibrate --square <mm> <option>
+```
+
+| `<option>` | What it does | Default |
+|---|---|---|
+| `--board <columns>x<rows>` | For a different checkerboard. Count the inner corners, where four squares meet, not the squares. The two numbers must differ | `8x6` |
+| `--port <number>` | Use another port for the web page, if 8090 is taken | `8090` |
+| `--config <file>` | Use another config file | `config.yaml` |
+| `--output <folder>` | Save somewhere else, for a trial. `run` won't use those files | `calibration/` |
+
+## 6. Run depth
+
+Depth is already on in `config.yaml`. Start it with the web page:
+
+```bash
+./docker.sh run --enable dashboard
+```
+
+Open `http://<pi-address>:8080`, pick the depth picture under **Views**, and click any spot to read its distance. The **3D view** shows the same depth as points.
+
+**Check it with a tape measure.** Point the camera at something with texture, such as a bookshelf, and compare:
+
+| Real distance | Expected error (*calculated*) |
+|---|---|
+| 1 m | 1 to 2 cm |
+| 2 m | 4 to 8 cm |
+| 3 m | 9 to 17 cm |
+| 5 m | 24 to 48 cm |
+
+If every distance is wrong by the same percentage, the `--square` number was wrong. Blank walls give gaps, because there is nothing to match between the two pictures. To improve the picture, see [Depth settings](#depth-settings).
+
+## 7. Run SLAM
+
+First tell it where the camera sits on the drone, in [Mount position](#mount-position). Then:
+
+```bash
+./docker.sh run --enable slam --enable dashboard
+```
+
+Move the camera slowly around a textured, well-lit room and return to where you started. **Position and map** on the web page shows the path, which should end close to its start.
+
+**Your map is saved** in `data/rtabmap.db` and the next run adds to it. To start a new map, stop everything and delete the file:
+
+```bash
+sudo rm data/rtabmap.db
+```
+
+To find your position in a finished map without changing it:
+
+```bash
+./docker.sh run --enable slam --set slam.localization=true
+```
+
+**To start these every time,** set `enabled: true` for them in `config.yaml`. After that, plain `./docker.sh run` is enough.
+
+---
+
+# Configure
+
+## Commands
+
+```bash
+./docker.sh <action> <options>
+```
+
+| `<action>` | What it does | Options it takes |
+|---|---|---|
+| `build` | Installs what the config needs | [Launcher options](#launcher-options) |
+| `run` | Starts everything that is on | [Launcher options](#launcher-options) |
+| `calibrate` | Makes the calibration files | [Calibration options](#all-calibration-options) |
+| `shell` | Opens a terminal with the `ros2` command | None |
+
+If several drones share a network, give each one its own number so their pictures don't mix. Use the same number for `run` and `shell`:
+
+```bash
+ROS_DOMAIN_ID=<number> ./docker.sh run
+```
+
+| `<number>` | Meaning |
+|---|---|
+| `0` | The default |
+| `1` to `101` | A separate group. Only programs with the same number see each other |
+
+### Launcher options
+
+```bash
+./docker.sh run <options>
+```
+
+You can combine these. They last for one run and never edit `config.yaml`.
+
+| `<options>` | What it does | Example |
+|---|---|---|
+| `--enable <feature>` | Turns a feature on | `--enable slam` |
+| `--disable <feature>` | Turns a feature off | `--disable depth` |
+| `--set <feature>.<setting>=<value>` | Changes a feature's setting | `--set depth.disparity_range=96` |
+| `--set camera.<setting>=<value>` | Changes a camera setting | `--set camera.fps=10` |
+| `--camera-only` | Turns every feature off | `--camera-only` |
+| `--config <file>` | Uses another config file from the repo folder | `--config my_drone.yaml` |
+
+To change several things, repeat the option: `--enable slam --enable dashboard`.
+
+These print something and stop, without starting anything:
+
+| Option | What it prints |
+|---|---|
+| `--list` | Every camera and feature, with their settings and defaults |
+| `--check` | Whether everything is ready, or what is missing |
+| `--dry-run` | The exact ROS 2 commands it would start. Useful for learning ROS 2 |
+| `--packages` | The ROS 2 packages the config needs |
+
+## config.yaml
+
+This file decides what runs. Edit it with `nano config.yaml`, then start `run` again.
+
+```yaml
+camera: <camera>
+
+camera_params:
+  <setting>: <value>
+
+mount: {x: 0.0, y: 0.0, z: 0.0, roll: 0.0, pitch: 0.0, yaw: 0.0}
+
+features:
+  <feature>:
+    enabled: <true or false>
+    params:
+      <setting>: <value>
+```
+
+Anything you leave out uses its default. Indent with spaces, not tabs. A misspelled setting stops the launcher with a message that lists the correct names.
+
+| `<camera>` | What it is |
+|---|---|
+| `waveshare_imx219_83` | The Waveshare IMX219-83 stereo camera |
+| `test_pattern` | Made-up pictures, for [practising without a camera](#practise-without-a-camera) |
+
+**One file per drone:** copy the file with `cp config.yaml my_drone.yaml` and add `--config my_drone.yaml` to `build`, `run` and `calibrate`. This also keeps your changes out of the way of `git pull`.
+
+## Camera settings
+
+These go under `camera_params`, or after `--set camera.` for one run.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `left_camera` | `0` | Number of the left camera, from `rpicam-hello --list-cameras` |
+| `right_camera` | `1` | Number of the right camera. Swap the two if left and right are reversed |
+| `width`, `height` | `640`, `480` | Picture size. Bigger shows more detail but makes everything slower. **Calibrate again after a change** |
+| `fps` | `15` | Pictures per second. Higher follows fast movement better and uses more CPU |
+| `sensor_mode` | `"1640:1232"` | Which part of the sensor is used. Keep the quotes. **Calibrate again after a change** |
+| `format` | `BGR888` | How colours are stored. Leave it as it is |
+
+**Good picture sizes** have the same shape as the sensor (4:3), so nothing is cropped:
+
+| `width` × `height` | Use it for |
+|---|---|
+| `320` × `240` | Speed, when the Pi can't keep up. Depth is rougher |
+| `640` × `480` | The starting point |
+| `1280` × `960` | Detail. It has four times the pixels, so expect it to be much slower. Double `disparity_range` too |
+
+**Sensor modes** (*speeds calculated from the [camera's Linux driver](https://github.com/raspberrypi/linux/blob/rpi-6.12.y/drivers/media/i2c/imx219.c)*):
+
+| `sensor_mode` | View | Highest `fps`, about |
+|---|---|---|
+| `"1640:1232"` | Everything the lens sees. Recommended | 41 |
+| `"3280:2464"` | Everything, at full detail. Only useful for very large pictures | 21 |
+| `"1920:1080"` | Middle 59% of the width | 47 |
+| `"640:480"` | Middle 39% of the width, like zooming in | Over 100 |
+
+The camera can deliver these speeds, but depth and SLAM may not keep up with them on the Pi.
+
+## Mount position
+
+`mount` says where the camera sits, measured from the drone's centre. SLAM uses it to report the drone's position instead of the camera's. You don't need to calibrate again after changing it.
+
+| Setting | Unit | Positive means |
+|---|---|---|
+| `x` | metres | Forward of the centre |
+| `y` | metres | Left of the centre |
+| `z` | metres | Above the centre |
+| `roll` | radians | Tilted to the right |
+| `pitch` | radians | Looking down |
+| `yaw` | radians | Turned to the left |
+
+Radians are degrees × 0.01745. A camera 10 cm forward, 2 cm below the centre and looking 20° down is:
+
+```yaml
+mount: {x: 0.10, y: 0.0, z: -0.02, roll: 0.0, pitch: 0.349, yaw: 0.0}
+```
+
+## Features
+
+Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
+
+| `<feature>` | What it does | Needs calibration | In `config.yaml` |
+|---|---|---|---|
+| `depth` | Distance to everything in view, as a picture and as 3D points | Yes | On |
+| `slam` | Tracks the drone's position and builds a map | Yes | Off |
+| `dashboard` | Web page to watch and control everything | No | Off |
+| `rectify` | Straightens the pictures. Depth and SLAM start it themselves, so you don't need to | Yes | Not listed |
+
+**Planned, not built yet.** The launcher stops with a message if you turn one of these on:
+
+| Feature | What it will do |
+|---|---|
+| `obstacle_detection` | Warn about obstacles and how far away they are |
+| `mapping_3d` | Build a 3D map while flying |
+| `gate_detection` | Find pink racing gates and their distance |
+| `qr_codes` | Read QR codes and find where they are |
+| `image_recognition` | Name the objects in the picture |
+| `object_tracking` | Follow a chosen object |
+| `gesture_recognition` | Recognise hand gestures |
+| `face_recognition` | Recognise faces |
+
+This library doesn't steer the drone.
+
+## Depth settings
+
+These go under `features: depth: params:`. For one run:
+
+```bash
+./docker.sh run --set depth.<setting>=<value>
+```
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `stereo_algorithm` | `0` | `0` or `1` | `0` is faster. `1` is smoother and slower |
+| `disparity_range` | `64` | Multiple of 16, from 32 | How close it can see. Higher sees closer but is slower |
+| `correlation_window_size` | `15` | Odd number, 5 to 255 | Size of the patch it compares. Higher is smoother but loses small objects |
+| `uniqueness_ratio` | `15.0` | 0 to 100 | How sure a match must be. Higher removes more wrong distances but leaves more gaps |
+| `texture_threshold` | `10` | 0 to 10000 | How much texture a spot needs. Higher removes more noise on blank surfaces. Only used by algorithm `0` |
+| `speckle_size` | `100` | 0 to 1000 | Removes isolated patches smaller than this many pixels. `0` keeps them all |
+
+**Nearest distance it can measure** (*calculated*):
+
+| `disparity_range` | At 640 × 480 | At 1280 × 960 |
+|---|---|---|
+| `32` | 0.85 m | 1.70 m |
+| `64` | 0.42 m | 0.85 m |
+| `96` | 0.28 m | 0.57 m |
+| `128` | 0.21 m | 0.42 m |
+
+**What to change when depth looks wrong**
+
+| You see | Try |
+|---|---|
+| Close objects missing | `disparity_range` 96 or 128 |
+| Speckles and flying dots | `uniqueness_ratio` 20 to 25, or `speckle_size` 200 |
+| Too many gaps | `uniqueness_ratio` 5 to 10, or `stereo_algorithm` 1 |
+| Thin objects disappear | `correlation_window_size` 9 or 11 |
+| Too slow | `stereo_algorithm` 0, a lower `fps`, or a smaller picture |
+
+Change one at a time. The easiest way is on the dashboard, where you see the effect straight away.
+
+## SLAM settings
+
+These go under `features: slam: params:`. For one run:
+
+```bash
+./docker.sh run --enable slam --set slam.<setting>=<value>
+```
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `localization` | `false` | `true` or `false` | `false` builds or extends the map. `true` finds the position in a saved map without changing it |
+| `database_path` | `~/.ros/rtabmap.db` | `~/.ros/<name>.db` | Which map file to use. Give each place its own name. The file appears in the repo's `data/` folder |
+| `max_sync_gap` | `0.02` | Seconds, above 0 | Longest time allowed between the left and right picture. Pairs further apart are skipped |
+
+Keep `database_path` inside `~/.ros/`. Most other places inside Docker are deleted when it stops.
+
+If SLAM gets no pictures, compare `max_sync_gap` with the time that calibration reported. That report is in milliseconds: 0.02 seconds is 20 ms. Raising the setting lets SLAM run, but makes it less accurate while moving.
+
+## Dashboard settings
+
+These go under `features: dashboard: params:`. For one run:
+
+```bash
+./docker.sh run --enable dashboard --set dashboard.<setting>=<value>
+```
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `port` | `8080` | A free port, such as `8081` | The number at the end of the web address |
+| `max_fps` | `10` | Whole number, 1 or more | Most pictures per second sent for each view. Lower it on slow Wi-Fi |
+| `allow_control` | `true` | `true` or `false` | `false` makes the page view-only |
+
+**There is no password.** Anyone on the same network can open the page, and can change settings unless `allow_control` is `false`.
+
+Changes made on the page last until you stop `run`. **Keep these settings** shows them as text to paste into your config file. That text leaves out `mount`, so keep your own `mount` line. More in the [dashboard README](../dashboard/README.md).
+
+---
+
+# Practise without a camera
+
+You can try the commands on the Pi with made-up pictures. Make a practice config once:
+
+```bash
+cp config.yaml practice.yaml
+sed -i 's/^camera: .*/camera: test_pattern/' practice.yaml
+```
+
+**Depth and the web page.** The made-up surface is 1.29 m away, so clicking the depth picture should read about that:
+
+```bash
+./docker.sh run --config practice.yaml --enable dashboard
+```
+
+**Calibration.** Add `board: true` under `camera_params` in `practice.yaml` for a checkerboard that moves by itself, then run the command below. It saves away from your real calibration. Set `board` back to `false` afterwards.
+
+```bash
+./docker.sh calibrate --square 25 --config practice.yaml --output data/practice
+```
+
+`test_pattern` accepts only `width`, `height`, `fps` and `board`. Remove any other line from `camera_params` in the practice file.
+
+# ROS 2 topics
+
+A topic is a named stream of data that any ROS 2 program can read. These are the ones to use from your own programs:
+
+| Topic | What it carries | Comes from |
+|---|---|---|
+| `/stereo/left/image_raw`, `/stereo/right/image_raw` | Camera pictures | Camera |
+| `/stereo/left/camera_info`, `/stereo/right/camera_info` | Calibration values | Camera |
+| `/stereo/left/image_rect`, `/stereo/right/image_rect` | Straightened pictures | `rectify` |
+| `/stereo/disparity` | Depth map, as the shift between the two pictures | `depth` |
+| `/stereo/points2` | Depth as 3D points | `depth` |
+| `/rtabmap/odom` | Where the drone is | `slam` |
+| `/rtabmap/map` | The map from above | `slam` |
+
+To look at them while everything runs, use `./docker.sh shell` in a second terminal:
+
+```bash
+ros2 topic <command>
+```
+
+| `<command>` | What it shows |
+|---|---|
+| `list` | Every topic there is right now |
+| `hz <topic>` | Messages per second |
+| `echo <topic> --once` | One message. Best for small ones, such as `/rtabmap/odom` |
+| `info <topic>` | The message type, and how many programs send and read it |
+
+# Problems and fixes
+
+| Problem | Fix |
+|---|---|
+| `permission denied` when using Docker | Log out and back in after the `usermod` command in step 1 |
+| `./docker.sh: Permission denied` | Run `chmod +x docker.sh` |
+| `Calibration file is missing` | Do [step 5](#5-calibrate), or add `--disable depth` to run the cameras alone |
+| `ROS 2 package '...' is not installed` | Build again with the same `--enable` options you give `run` |
+| `'...' is not built yet` | That feature is only planned. Set it to `enabled: false` |
+| `Unknown param` or `must be int` | Check the spelling, and use the kind of value the default has. `fps` is a whole number, for example |
+| Camera not found or busy | Stop any other program using it. `docker ps` lists copies still running, and `docker stop <id>` stops one |
+| Left and right are swapped | Swap `left_camera` and `right_camera`, then calibrate again |
+| Web page doesn't open | Check that `run` was started with the dashboard on, that both devices are on the same network, and that the address starts with `http://` |
+| `Port 8090 can't be used` | Add `--port 8091` to `calibrate` |
+| Board isn't found | Show the whole board to both cameras, avoid glare, and check that `--board` counts inner corners |
+| Everything stops when one part fails | That is normal without the dashboard. With it on, only the failed part stops, and the page shows why |
+
+When asking for help, include the output of `./docker.sh run --check` and the last lines printed before the problem.
