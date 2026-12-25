@@ -6,27 +6,16 @@ This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tr
 
 **How to read the commands:** replace anything in `<angle brackets>`, brackets included. The table under the command lists what can go there. Run everything on the Pi, from the repo folder, unless a step says otherwise.
 
-- [Quick reference](#quick-reference)
-- **Set up:** [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Run depth](#6-run-depth) · [7. Run SLAM](#7-run-slam)
-- **Configure:** [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Dashboard](#dashboard-settings)
-- [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
-
-## Quick reference
-
-Once everything is set up, these are the commands you will use most:
-
-```bash
-./docker.sh run                                      # start what config.yaml turns on
-./docker.sh run --enable slam --enable dashboard     # also start SLAM and the web page, this time only
-./docker.sh calibrate --square 25                    # calibrate again
-./docker.sh shell                                    # a terminal with the ros2 command
-```
-
-`Ctrl+C` stops `run` and `calibrate`. Type `exit` to leave the shell.
+- **[Part 1: First-time setup](#part-1-first-time-setup)**, done once: [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Check depth](#6-check-depth) · [7. Try SLAM](#7-try-slam) · [8. Choose what starts](#8-choose-what-starts)
+- **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
+- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Dashboard](#dashboard-settings)
+- **More**: [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
 
 ---
 
-# Set up
+# Part 1: First-time setup
+
+Do these eight steps once for each drone. After that, go straight to [Part 2](#part-2-each-time-you-use-it).
 
 You need:
 
@@ -90,14 +79,6 @@ This installs ROS 2, the camera driver, depth, SLAM and the dashboard into one D
 The first build is slow because it compiles the camera driver. Later builds reuse most of it.
 
 `--enable` here only *installs* a feature. What *starts* is decided by `config.yaml` and the options you give `run`. To keep the image smaller, leave out a feature you don't want.
-
-**When to build again**
-
-| You did this | Build again? |
-|---|---|
-| Changed a setting's value | No |
-| Turned on a feature that wasn't in the last build | Yes |
-| Ran `git pull` | Yes |
 
 Each build replaces the last one, so give the same `--enable` options every time.
 
@@ -205,7 +186,7 @@ The result goes into `calibration/left.yaml` and `calibration/right.yaml`, where
 | `--config <file>` | Use another config file | `config.yaml` |
 | `--output <folder>` | Save somewhere else, for a trial. `run` won't use those files | `calibration/` |
 
-## 6. Run depth
+## 6. Check depth
 
 Depth is already on in `config.yaml`. Start it with the web page:
 
@@ -226,7 +207,7 @@ Open `http://<pi-address>:8080`, pick the depth picture under **Views**, and cli
 
 If every distance is wrong by the same percentage, the `--square` number was wrong. Blank walls give gaps, because there is nothing to match between the two pictures. To improve the picture, see [Depth settings](#depth-settings).
 
-## 7. Run SLAM
+## 7. Try SLAM
 
 First tell it where the camera sits on the drone, in [Mount position](#mount-position). Then:
 
@@ -248,11 +229,90 @@ To find your position in a finished map without changing it:
 ./docker.sh run --enable slam --set slam.localization=true
 ```
 
-**To start these every time,** set `enabled: true` for them in `config.yaml`. After that, plain `./docker.sh run` is enough.
+## 8. Choose what starts
+
+So far you turned features on by hand with `--enable`. To have them start every time, open the config with `nano config.yaml` and set `enabled: true` for each one you want:
+
+```yaml
+features:
+  depth:
+    enabled: true
+  slam:
+    enabled: true
+  dashboard:
+    enabled: true
+```
+
+Change only the `enabled` lines and leave the `params` under them as they are. Check that nothing is missing:
+
+```bash
+./docker.sh run --check
+```
+
+It should end with `Ready to start.` Setup is finished.
 
 ---
 
-# Configure
+# Part 2: Each time you use it
+
+## Start
+
+1. Turn on the Pi and connect to it from your computer. Use your own user name and the Pi's address:
+
+   ```bash
+   ssh <user>@<pi-address>
+   ```
+
+2. Go to the repo folder:
+
+   ```bash
+   cd ultimateCameraRPI5waveshareDUALIMX219IMU
+   ```
+
+3. Start everything that is on in `config.yaml`:
+
+   ```bash
+   ./docker.sh run
+   ```
+
+4. If the dashboard is on, open `http://<pi-address>:8080` on your computer.
+
+Keep the terminal open while you use it. It doesn't start by itself when the Pi turns on.
+
+**To change something for this run only,** add options. They don't edit `config.yaml`:
+
+```bash
+./docker.sh run <options>
+```
+
+| `<options>` | What it does |
+|---|---|
+| `--enable slam` | Also starts SLAM |
+| `--disable depth` | Leaves depth off |
+| `--set camera.fps=10` | Changes one setting |
+
+[Launcher options](#launcher-options) has the full list.
+
+## Stop
+
+1. Press `Ctrl+C` in the terminal where it is running, and wait for it to finish. This gives SLAM time to save its map.
+2. Turn the Pi off with `sudo shutdown -h now` before you unplug it.
+
+## When to repeat a setup step
+
+| What happened | What to do |
+|---|---|
+| You changed a setting's value | Stop, then start again |
+| You turned on a feature that wasn't in the last build | [Build](#3-build) again |
+| You want the newest code | `git pull`, then [build](#3-build) again |
+| A lens was knocked or refocused | [Calibrate](#5-calibrate) again |
+| You changed `width`, `height`, `sensor_mode`, or which camera is left and right | [Calibrate](#5-calibrate) again |
+| You moved the camera on the drone | Update the [mount position](#mount-position) |
+| You are flying somewhere new | Start a new map, as in [step 7](#7-try-slam), or give it its own [`database_path`](#slam-settings) |
+
+---
+
+# Part 3: Configure
 
 ## Commands
 
