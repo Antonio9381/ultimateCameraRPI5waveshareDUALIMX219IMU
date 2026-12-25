@@ -49,5 +49,6 @@ Items marked *(proposed)* are not decided yet.
 
 ## Working files
 
+- `docs/guide.md`: the setup guide for users. Change it in the same commit as any command, setting or default it describes.
 - `action.md`: the ordered plan. `todo.md`: the checklist. `research.md`: camera and tool research.
 - Tick a task only after checking it works, on the Pi where hardware is involved.

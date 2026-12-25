@@ -77,7 +77,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 
 - [ ] Measured table of which features can run together on the Pi
 - [ ] Install script that installs only what the config needs
-- [ ] README and setup guide
+- [ ] Follow `docs/guide.md` on the Pi from start to finish, and fix what is unclear
+- [ ] README
 - [ ] Choose a licence
 - [ ] How to add another camera
 
