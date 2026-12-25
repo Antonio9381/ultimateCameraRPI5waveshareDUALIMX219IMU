@@ -1,3 +1,12 @@
-# Placeholder. To build it: add packages, params and commands (see depth.yaml), then remove "planned".
+# Publishes /image_recognition/detections (a name and a box for each object) and
+# /image_recognition/image.
 description: Name the objects in the picture
-planned: true
+packages: [drone_camera_recognition]
+params:
+  max_fps: 10.0                # most pictures looked at per second
+  min_score: 0.4               # 0 to 1. Higher gives fewer mistakes but misses more objects
+  threads: 2                   # processor cores to use. The Pi has 4
+commands:
+  image_recognition: >-
+    ros2 run drone_camera_recognition recognition_node --ros-args -p max_fps:={max_fps}
+    -p min_score:={min_score} -p threads:={threads}

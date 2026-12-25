@@ -8,7 +8,7 @@ This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tr
 
 - **[Part 1: First-time setup](#part-1-first-time-setup)**, done once: [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Check depth](#6-check-depth) · [7. Try SLAM](#7-try-slam) · [8. Choose what starts](#8-choose-what-starts)
 - **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
-- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings) · [QR codes](#qr-code-settings) · [Gestures](#gesture-settings)
+- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings) · [QR codes](#qr-code-settings) · [Gestures](#gesture-settings) · [Objects](#object-recognition-and-tracking-settings)
 - **More**: [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
 
 ---
@@ -459,14 +459,14 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 | `obstacle_detection` | Distance to the nearest obstacle in each direction. Starts `depth` itself | Yes | Off |
 | `qr_codes` | Reads QR codes and measures where they are | Yes | Off |
 | `gesture_recognition` | Names hand gestures, such as a thumb up | No | Off |
+| `image_recognition` | Names the objects in the picture and puts a box around each | No | Off |
+| `object_tracking` | Follows the objects you choose. Starts `image_recognition` itself | No, but distances need it | Off |
 | `rectify` | Straightens the pictures. Depth and SLAM start it themselves, so you don't need to | Yes | Not listed |
 
 **Planned, not built yet.** The launcher stops with a message if you turn one of these on:
 
 | Feature | What it will do |
 |---|---|
-| `image_recognition` | Name the objects in the picture |
-| `object_tracking` | Follow a chosen object |
 | `face_recognition` | Recognise faces |
 
 This library doesn't steer the drone.
@@ -767,6 +767,61 @@ These go under `features: gesture_recognition: params:`. For one run, use `--set
 - `/gesture_recognition/detections` is a `vision_msgs/Detection2DArray` with every hand, straight from each picture. `results[0].hypothesis` has the name and score, and `bbox` is in pixels.
 - Both are sent for every picture checked, even without a hand. If they stop completely, the camera or this feature has stopped.
 
+## Object recognition and tracking settings
+
+`image_recognition` names what the left camera sees and draws a box around it. `object_tracking` follows the kinds of object you choose. It gives each one a number, and picks one as the **target**. They have been tested with pictures of a person and a cat, not with the real camera.
+
+**1. Build it in once, then start it:**
+
+```bash
+./docker.sh build --enable object_tracking --enable dashboard
+./docker.sh run --enable object_tracking --enable dashboard --set object_tracking.objects=<objects>
+```
+
+Add an `--enable` to the build for every other feature you use, because each build replaces the last one.
+
+| `<objects>` | What it follows |
+|---|---|
+| `person` | People. This is the default |
+| `person,dog,car` | Several kinds, separated by commas |
+| `"cell phone"` | A name with a space needs quotes here |
+| `all` | Everything it can name |
+
+**Names you can use:** person, bicycle, car, motorcycle, airplane, bus, train, truck, boat, traffic light, fire hydrant, stop sign, parking meter, bench, bird, cat, dog, horse, sheep, cow, elephant, bear, zebra, giraffe, backpack, umbrella, handbag, tie, suitcase, frisbee, skis, snowboard, sports ball, kite, baseball bat, baseball glove, skateboard, surfboard, tennis racket, bottle, wine glass, cup, fork, knife, spoon, bowl, banana, apple, sandwich, orange, broccoli, carrot, hot dog, pizza, donut, cake, chair, couch, potted plant, bed, dining table, toilet, tv, laptop, mouse, remote, keyboard, cell phone, microwave, oven, toaster, sink, refrigerator, book, clock, vase, scissors, teddy bear, hair drier, toothbrush.
+
+**2. Check it.** On the web page, pick `/object_tracking/image` under **Views**. The target has a thick orange box and the others a thin green one. The distance shows only while `depth` is on, which needs calibration. Add `--disable depth` to track without distances and use less CPU.
+
+These go under `features: image_recognition: params:`. For one run, use `--set image_recognition.<setting>=<value>`:
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `max_fps` | `10.0` | Above 0 | Most pictures looked at per second. Lower it to use less CPU. Tracking gets less reliable with fewer |
+| `min_score` | `0.4` | Between 0 and 1 | How sure it must be. Raise it if it sees things that aren't there, lower it if it misses things |
+| `threads` | `2` | 1 to 4 | Processor cores it may use. More is faster but leaves less for depth and SLAM |
+
+These go under `features: object_tracking: params:`:
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `objects` | `person` | See the first table | What to follow |
+| `lost_time` | `1.0` | Seconds, 0 or more | How long an object may be out of sight and keep its number |
+
+**How the target is chosen:** it takes the object that looks biggest, and keeps it until it has been out of sight for longer than `lost_time`. Then it chooses again. It can't yet recognise one particular person.
+
+**What to expect**
+
+- An object must be large enough in the picture. In a test, a person seen from the waist up was found at 80 pixels tall but not at 60. At 640 × 480, a standing adult is 80 pixels tall at about 9 m (*calculated*).
+- It sometimes gives a wrong name. In the same test it took an astronaut's helmet for a computer mouse.
+- Two similar objects that cross can swap numbers. Fast turns of the drone can also make it lose one.
+- People seen from high above are probably harder to recognise, because the model learned mostly from pictures taken at eye level.
+
+**Using the result in your own program**
+
+- `/image_recognition/detections`, `/object_tracking/tracks` and `/object_tracking/target` are all `vision_msgs/Detection2DArray`. For each object, `bbox` is its box in pixels and `results[0].hypothesis` has its name (`class_id`) and score.
+- In the two tracking topics, `id` is the object's number and `results[0].pose.pose.position` is where it is, measured from the left camera: `x` is to the right, `y` is down and `z` is forward, in metres. All three are `nan` when the distance isn't known.
+- `/object_tracking/target` holds one object, or none while the target is out of sight. Your program must then stop following, not repeat the last position.
+- An empty list means nothing was seen. If messages stop completely, the camera or this feature has stopped.
+
 ---
 
 # Practise without a camera
@@ -810,6 +865,11 @@ A topic is a named stream of data that any ROS 2 program can read. These are the
 | `/stereo/left/image_rect`, `/stereo/right/image_rect` | Straightened pictures | `rectify` |
 | `/qr_codes/detections` | What each QR code says and where it is. Empty when none is seen | `qr_codes` |
 | `/qr_codes/image` | The left picture with the codes outlined | `qr_codes` |
+| `/image_recognition/detections` | Name, score and box of every object | `image_recognition` |
+| `/image_recognition/image` | The left picture with the objects outlined | `image_recognition` |
+| `/object_tracking/tracks` | The chosen objects in view, each with a number, and a position while depth is on | `object_tracking` |
+| `/object_tracking/target` | The one object being followed. Empty while it is out of sight | `object_tracking` |
+| `/object_tracking/image` | The left picture with the tracks. The target is orange | `object_tracking` |
 | `/stereo/disparity` | Depth map, as the shift between the two pictures | `depth` |
 | `/stereo/points2` | Depth as 3D points | `depth` |
 | `/rtabmap/odom` | Where the drone is | `slam` |
