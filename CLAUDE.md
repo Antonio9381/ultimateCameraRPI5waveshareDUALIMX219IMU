@@ -24,6 +24,7 @@ Items marked *(proposed)* are not decided yet.
 - `obstacle_detection/`: the C++ obstacle node. In `/obstacles/scan`, `inf` means clear and `nan` means unknown. Whatever steers the drone must treat unknown as not safe.
 - `qr_codes/`: the C++ QR code node. `src/reader.cpp` finds and measures the codes and has no ROS in it.
 - `mapping_3d/`: the C++ map node. SLAM drops old places from memory (`max_places`), so this node fetches each place's points once, keeps them, and moves them when SLAM corrects a position.
+- `gate_detection/` uses the left camera and the gate's known size, not the depth map, because it must be fast *(proposed)*. `src/detector.cpp` has no ROS in it. `gate_detection/test/test_gate_detection.py` runs the node on drawn gates.
 - `cameras/test_pattern.yaml`: made-up pictures, for working without a camera. `test_room.yaml` is a room the camera moves through, for SLAM and mapping.
 
 ## Design
@@ -48,10 +49,8 @@ Items marked *(proposed)* are not decided yet.
 - Depth uses `stereo_image_proc`. SLAM uses RTAB-Map.
 - ROS 2 programs on the same network see each other. Give each drone its own `ROS_DOMAIN_ID`, or their images will mix.
 
-- `gate_detection/` uses the left camera and the gate's known size, not the depth map, because it must be fast *(proposed)*. `src/detector.cpp` has no ROS in it. `gate_detection/test/test_gate_detection.py` runs the node on drawn gates.
-
 ## Working files
 
-- `docs/guide.md`: the setup guide for users. Change it in the same commit as any command, setting or default it describes.
+- `README.md`: the front page, with what works and links. `docs/guide.md`: the setup guide for users. Change it in the same commit as any command, setting or default it describes.
 - `action.md`: the ordered plan. `todo.md`: the checklist. `research.md`: camera and tool research.
 - Tick a task only after checking it works, on the Pi where hardware is involved.

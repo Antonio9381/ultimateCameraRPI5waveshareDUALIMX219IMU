@@ -7,7 +7,7 @@ This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tr
 **How to read the commands:** replace anything in `<angle brackets>`, brackets included. The table under the command lists what can go there. Run everything on the Pi, from the repo folder, unless a step says otherwise.
 
 - **[Part 1: First-time setup](#part-1-first-time-setup)**, done once: [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Check depth](#6-check-depth) · [7. Try SLAM](#7-try-slam) · [8. Choose what starts](#8-choose-what-starts)
-- **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
+- **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Run each feature](#run-each-feature) · [What works before calibration](#what-works-before-calibration) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
 - **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings) · [QR codes](#qr-code-settings)
 - **More**: [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
 
@@ -70,17 +70,19 @@ If you already have it, run `git pull` in that folder instead.
 
 ## 3. Build
 
-This installs ROS 2, the camera driver, depth, SLAM and the dashboard into one Docker image:
+This installs ROS 2, the camera driver and the features you name into one Docker image. Depth is always included, because `config.yaml` has it on. To get the main features in one go:
 
 ```bash
-./docker.sh build --enable slam --enable dashboard
+./docker.sh build --enable dashboard --enable slam --enable obstacle_detection --enable gate_detection --enable qr_codes --enable mapping_3d
 ```
+
+With all of these, the image takes about 3.7 GB (*measured on GitHub's machines*). Building needs more free space than that.
 
 The first build is slow because it compiles the camera driver. Later builds reuse most of it.
 
 `--enable` here only *installs* a feature. What *starts* is decided by `config.yaml` and the options you give `run`. To keep the image smaller, leave out a feature you don't want.
 
-Each build replaces the last one, so give the same `--enable` options every time.
+**Each build replaces the last one**, so give the full list every time. The rest of this guide assumes you built the features you want to run. If one is missing, `run` stops with `is not installed`.
 
 ## 4. Test the cameras
 
@@ -98,7 +100,7 @@ http://<pi-address>:8080
 
 Check three things:
 
-1. **Both pictures arrive.** Pick the left and right `image_raw` pictures under **Views**.
+1. **Both pictures arrive.** Under **Views**, choose **Left camera** in one view and **Right camera** in the other. The **Depth** view stays empty until you calibrate.
 2. **The speed is right.** The status at the top should show about 15 pictures per second for each camera.
 3. **Left is left.** Cover the lens on the drone's left side, as seen from behind the drone. The *left* picture should go dark.
 
@@ -121,7 +123,7 @@ ros2 topic hz /stereo/<side>/image_raw
 | `left` | Pictures per second from the left camera |
 | `right` | Pictures per second from the right camera |
 
-Press `Ctrl+C` in the first terminal when you are done. Calibration needs the cameras to be free.
+Press `Ctrl+C` in the first terminal when you are done. Calibration needs the cameras to be free. If you can't calibrate yet, see [What works before calibration](#what-works-before-calibration).
 
 ## 5. Calibrate
 
@@ -132,6 +134,8 @@ Depth works by comparing the two pictures. Calibration measures how each lens be
 1. Print [checkerboard_a4.pdf](checkerboard_a4.pdf) on A4 at **100% scale**, not "fit to page".
 2. Glue it to something flat and rigid. A bent board spoils the result.
 3. Measure across several squares with a ruler and divide by the number of squares. It should be about 25 mm. Use your measured number, because an error here makes every distance wrong by the same percentage.
+
+**No printer?** You can show the PDF on a tablet or a flat laptop screen instead. Turn the brightness up, avoid reflections, zoom until the whole board fills most of the screen, and don't zoom again. Measure the squares on the screen and use that number for `--square`. This hasn't been tried with this camera, so calibrate again with a printed board before you rely on the distances.
 
 ### Run it
 
@@ -194,7 +198,7 @@ Depth is already on in `config.yaml`. Start it with the web page:
 ./docker.sh run --enable dashboard
 ```
 
-Open `http://<pi-address>:8080`, pick the depth picture under **Views**, and click any spot to read its distance. The **3D view** shows the same depth as points.
+Open `http://<pi-address>:8080`, choose **Depth** under **Views**, and click any spot to read its distance. The **3D view** shows the same depth as points.
 
 **Check it with a tape measure.** Point the camera at something with texture, such as a bookshelf, and compare:
 
@@ -292,6 +296,31 @@ Keep the terminal open while you use it. It doesn't start by itself when the Pi 
 | `--set camera.fps=10` | Changes one setting |
 
 [Launcher options](#launcher-options) has the full list.
+
+## Run each feature
+
+Run one of these at a time, then open `http://<pi-address>:8080`. `Ctrl+C` stops it. All of them need [calibration](#5-calibrate) first, except the cameras on their own.
+
+| Feature | Command | What you should see |
+|---|---|---|
+| Cameras only | `./docker.sh run --disable depth --enable dashboard` | **Views**: Left camera and Right camera |
+| [Depth](#depth-settings) | `./docker.sh run --enable dashboard` | **Views**: Depth. Click a spot for its distance |
+| [SLAM](#slam-settings) | `./docker.sh run --disable depth --enable slam --enable dashboard` | **Position and map**: the path grows as you move |
+| [Obstacles](#obstacle-detection-settings) | `./docker.sh run --enable obstacle_detection --enable dashboard` | **3D view**: `/obstacles/points`. The distances are in `/obstacles/scan` |
+| [3D mapping](#3d-mapping-settings) | `./docker.sh run --disable depth --enable mapping_3d --enable dashboard` | **3D view**: 3D map of the whole flight. The file is saved in `data/maps/` |
+| [Racing gates](#racing-gate-settings) | `./docker.sh run --disable depth --enable gate_detection --enable dashboard` | **Views**: `/gate/image`. Set your gate's size first |
+| [QR codes](#qr-code-settings) | `./docker.sh run --disable depth --enable qr_codes --enable dashboard` | **Views**: `/qr_codes/image`. Set your code's size first |
+
+`--disable depth` saves work for the Pi when the feature doesn't use the depth map. To run several features together, put their `--enable` options in one command and leave out `--disable depth` if one of them needs depth. How many the Pi can run at once hasn't been measured.
+
+## What works before calibration
+
+Until `calibration/left.yaml` and `calibration/right.yaml` exist, a feature that needs them stops the launcher with `Calibration file is missing`. The [Features](#features) table shows which ones do. You can still:
+
+1. **Check both cameras**, their speed, and left and right, as in [step 4](#4-test-the-cameras).
+2. **Try the dashboard** with the live camera pictures.
+3. **Try depth, obstacles, SLAM and 3D mapping on the Pi with made-up pictures.** This tests the software and shows how fast the Pi is. See [Practise without a camera](#practise-without-a-camera).
+4. **Practise calibrating** with a made-up checkerboard, in the same section.
 
 ## Stop
 
@@ -532,10 +561,9 @@ If SLAM gets no pictures, compare `max_sync_gap` with the time that calibration 
 
 ## Obstacle detection settings
 
-It splits the camera's view into directions, like slices of a cake, and reports the nearest obstacle in each one. Build it in first, then start it:
+It splits the camera's view into directions, like slices of a cake, and reports the nearest obstacle in each one. For one run:
 
 ```bash
-./docker.sh build --enable slam --enable dashboard --enable obstacle_detection
 ./docker.sh run --enable obstacle_detection --set obstacle_detection.<setting>=<value>
 ```
 
@@ -586,10 +614,9 @@ Finds a gate by its pink colour in the left picture, and works out the distance 
       gate_height: 1.5
 ```
 
-**2. Build and start it:**
+**2. Start it:**
 
 ```bash
-./docker.sh build --enable gate_detection --enable dashboard
 ./docker.sh run --disable depth --enable gate_detection --enable dashboard --set camera.fps=<fps>
 ```
 
@@ -629,10 +656,9 @@ These go under `features: gate_detection: params:`. For one run, use `--set gate
 
 ## 3D mapping settings
 
-It collects everything SLAM has seen into one 3D map, and saves it as a file you can open on your computer. Build it in first, then start it:
+It collects everything SLAM has seen into one 3D map, and saves it as a file you can open on your computer. For one run:
 
 ```bash
-./docker.sh build --enable dashboard --enable mapping_3d
 ./docker.sh run --enable dashboard --enable mapping_3d --set mapping_3d.<setting>=<value>
 ```
 
@@ -686,14 +712,11 @@ Reads every QR code in the left picture. It works out where each one is from the
 
 **1. Measure your code** across its black area, without the white margin. All codes in view must be the same size. If the size is 10% wrong, every distance is 10% wrong. Keep a white margin at least four small squares wide around the code.
 
-**2. Build it in once, then start it:**
+**2. Start it:**
 
 ```bash
-./docker.sh build --enable qr_codes --enable dashboard
 ./docker.sh run --disable depth --enable qr_codes --enable dashboard --set qr_codes.size=<metres>
 ```
-
-If you also use SLAM, add `--enable slam` to the build, because each build replaces the last one.
 
 **3. Check it.** On the web page, pick `/qr_codes/image` under **Views**. Each code has a green outline with its text and distance. Compare the distance with a tape measure.
 
@@ -738,6 +761,14 @@ sed -i 's/^camera: .*/camera: test_pattern/' practice.yaml
 ./docker.sh run --config practice.yaml --enable dashboard
 ```
 
+**Obstacle detection.** Start it with the same made-up surface:
+
+```bash
+./docker.sh run --config practice.yaml --enable obstacle_detection --enable dashboard
+```
+
+In a second terminal, run `./docker.sh shell`, then `ros2 topic echo /obstacles/scan --once`. The directions ahead should read about 1.3 to 1.6 m, because a flat surface is further away towards its sides.
+
 **Calibration.** Add `board: true` under `camera_params` in `practice.yaml` for a checkerboard that moves by itself, then run the command below. It saves away from your real calibration. Set `board` back to `false` afterwards.
 
 ```bash
@@ -752,6 +783,21 @@ sed -i 's/^camera: .*/camera: test_pattern/' practice.yaml
 sed 's/^camera: .*/camera: test_room/' config.yaml > practice_room.yaml
 ./docker.sh run --config practice_room.yaml --enable dashboard --enable mapping_3d --set slam.database_path=~/.ros/practice.db
 ```
+
+**Racing gates and QR codes** have no practice camera. Their tests draw made-up gates and codes and check the results. After building those features, you can run the tests on the Pi:
+
+```bash
+docker run --rm -v "$PWD:/repo" drone_camera python3 <test>
+```
+
+| `<test>` | What it checks |
+|---|---|
+| `gate_detection/test/test_gate_detection.py` | Racing gates |
+| `qr_codes/test/test_qr_codes.py` | QR codes |
+| `obstacle_detection/test/test_obstacles.py` | Obstacle detection |
+| `tests/check_pipeline.py` | Depth and SLAM |
+
+Stop `run` first, so the two don't mix.
 
 # ROS 2 topics
 
@@ -795,7 +841,7 @@ ros2 topic <command>
 | `permission denied` when using Docker | Log out and back in after the `usermod` command in step 1 |
 | `./docker.sh: Permission denied` | Run `chmod +x docker.sh` |
 | `Calibration file is missing` | Do [step 5](#5-calibrate), or add `--disable depth` to run the cameras alone |
-| `ROS 2 package '...' is not installed` | Build again with the same `--enable` options you give `run` |
+| `ROS 2 package '...' is not installed` | [Build](#3-build) again, with every feature you use in the `--enable` list |
 | `'...' is not built yet` | That feature is only planned. Set it to `enabled: false` |
 | `Unknown param` or `must be int` | Check the spelling, and use the kind of value the default has. `fps` is a whole number, for example |
 | Camera not found or busy | Stop any other program using it. `docker ps` lists copies still running, and `docker stop <id>` stops one |

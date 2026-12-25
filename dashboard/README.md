@@ -11,7 +11,7 @@ In Docker on the Pi (build once, then run):
 ./docker.sh run --enable dashboard
 ```
 
-Then open `http://<the Pi's address>:8080` on a computer or phone on the same network. To have it on every time, add `dashboard: {enabled: true}` under `features` in `config.yaml`.
+Then open `http://<the Pi's address>:8080` on a computer or phone on the same network. To have it on every time, set `enabled: true` under `dashboard` in `config.yaml`. Each build replaces the last one, so add `--enable` for the other features you use to the build.
 
 **Anyone on the same network can open it and change settings.** There is no password. Set `allow_control: false` to make it view-only.
 
