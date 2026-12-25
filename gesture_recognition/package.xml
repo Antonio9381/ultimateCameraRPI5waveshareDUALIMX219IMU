@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>drone_camera_gesture_recognition</name>
+  <version>0.1.0</version>
+  <description>Names the hand gestures in the left camera picture</description>
+  <maintainer email="antonio9381@users.noreply.github.com">Antonio9381</maintainer>
+  <license>TODO: the repository has no licence yet</license>
+  <license file="models/LICENSE">Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <build_depend>libopencv-dev</build_depend>
+  <depend>ament_index_cpp</depend>
+  <depend>cv_bridge</depend>
+  <depend>onnxruntime_vendor</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>vision_msgs</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

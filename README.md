@@ -18,7 +18,7 @@ cd ultimateCameraRPI5waveshareDUALIMX219IMU
 ./docker.sh run --disable depth --enable dashboard
 ```
 
-Open `http://<pi-address>:8080` on a computer on the same network to see both cameras. Next, [calibrate](docs/guide.md#5-calibrate), which the other features below need.
+Open `http://<pi-address>:8080` on a computer on the same network to see both cameras. Next, [calibrate](docs/guide.md#5-calibrate), which most of the features below need.
 
 ## Features
 
@@ -32,6 +32,7 @@ Open `http://<pi-address>:8080` on a computer on the same network to see both ca
 | `mapping_3d` | 3D map of the whole flight, saved to a file |
 | `gate_detection` | Finds pink racing gates and their distance |
 | `qr_codes` | Reads QR codes and measures where they are |
+| `gesture_recognition` | Names hand gestures, such as a thumb up |
 | `dashboard` | Web page to watch and control everything |
 
 [Features](docs/guide.md#features) in the guide lists all of them, including the planned ones.

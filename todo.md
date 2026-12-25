@@ -67,7 +67,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [ ] Print a code, compare `qr_codes` distances with a tape measure, and record its speed and CPU use on the Pi
 - [ ] `image_recognition`: choose a small model that runs on the Pi, with a suitable licence
 - [ ] `object_tracking`: follow a chosen object
-- [ ] `gesture_recognition`
+- [x] `gesture_recognition`: name hand gestures, tested with photos (not the Pi)
+- [ ] Try each gesture at 1, 2 and 3 m with the real camera, and record `gesture_recognition`'s speed and CPU use on the Pi
 - [ ] `face_recognition`
 
 ## Step 7: processing node

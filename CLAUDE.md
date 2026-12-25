@@ -25,6 +25,7 @@ Items marked *(proposed)* are not decided yet.
 - `qr_codes/`: the C++ QR code node. `src/reader.cpp` finds and measures the codes and has no ROS in it.
 - `mapping_3d/`: the C++ map node. SLAM drops old places from memory (`max_places`), so this node fetches each place's points once, keeps them, and moves them when SLAM corrects a position.
 - `gate_detection/` uses the left camera and the gate's known size, not the depth map, because it must be fast *(proposed)*. `src/detector.cpp` has no ROS in it. `gate_detection/test/test_gate_detection.py` runs the node on drawn gates.
+- `gesture_recognition/`: the C++ gesture node. `src/recognizer.cpp` runs the models and has no ROS in it. The models in `models/` are Google's, under Apache 2.0 (see `NOTICE` there), and run in ONNX Runtime.
 - `cameras/test_pattern.yaml`: made-up pictures, for working without a camera. `test_room.yaml` is a room the camera moves through, for SLAM and mapping.
 
 ## Design

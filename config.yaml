@@ -68,8 +68,16 @@ features:
       gate_width: 1.5              # metres between the outer edges of the pink parts
       gate_height: 1.5
 
+  # Names hand gestures, such as thumb_up. It only reports them and never steers the drone.
+  gesture_recognition:
+    enabled: false
+    params:
+      max_hands: 2                 # most hands followed at once
+      max_fps: 10.0                # most pictures checked per second
+      hold_time: 0.5               # seconds a gesture must last before it counts
+      min_confidence: 0.5          # from 0 to 1. Higher gives fewer wrong gestures but misses more
+
   # Not built yet. The launcher stops with a message if you turn these on.
   image_recognition: {enabled: false}
   object_tracking: {enabled: false}
-  gesture_recognition: {enabled: false}
   face_recognition: {enabled: false}
