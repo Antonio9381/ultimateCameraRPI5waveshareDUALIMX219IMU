@@ -11,6 +11,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [x] Docker image with ROS 2 Jazzy and the camera driver, built and tested on GitHub (not the Pi)
 - [x] Settings can be changed while everything runs, for the dashboard
 - [x] Tests run automatically on GitHub
+- [x] Calibrate command with a web page and a printable board, tested with drawn pictures (not the Pi)
+- [x] Dashboard, tested with made-up pictures (not the Pi)
 
 ## Step 1: both cameras in ROS 2
 
@@ -18,8 +20,9 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [ ] `./docker.sh run --disable depth` publishes both images
 - [ ] Left and right are not swapped
 - [ ] Turn on libcamera's software sync, if `camera_ros` allows it
-- [ ] Measure the time gap between the two cameras
-- [ ] Calibrate and save `calibration/left.yaml` and `calibration/right.yaml`
+- [ ] Print `docs/checkerboard_a4.pdf` at 100% and fix it to something flat
+- [ ] `./docker.sh calibrate --square 25` saves both files (use the measured square size)
+- [ ] Write down the time between the left and right picture that it reports
 
 ## Step 2: depth map
 
@@ -79,6 +82,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [ ] How to add another camera
 
 ## Dashboard (alongside the steps)
+
+Built. Tick these once they work on the Pi with the real camera.
 
 - [ ] See both camera images live in a browser
 - [ ] See depth, position and map

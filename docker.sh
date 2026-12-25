@@ -3,6 +3,7 @@
 #
 #   ./docker.sh build                 install what config.yaml turns on
 #   ./docker.sh run                   start it (Ctrl+C stops it)
+#   ./docker.sh calibrate --square 25 make the calibration files, using a printed checkerboard
 #   ./docker.sh shell                 open a terminal inside, for ros2 commands
 #
 # Anything after "build" or "run" is passed to run.py, for example:
@@ -32,6 +33,7 @@ start() {
 case "$command" in
   build) docker build --build-arg RUN_ARGS="$*" -t "$IMAGE" . ;;
   run) start python3 run.py "$@" ;;
+  calibrate) start python3 calibrate.py "$@" ;;
   shell) start bash ;;
   *) sed -n '2,/^set -e/{/^set -e/d;s/^# \{0,1\}//;p}' "$0" ;;
 esac

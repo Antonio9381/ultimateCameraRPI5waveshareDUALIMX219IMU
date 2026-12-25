@@ -22,6 +22,10 @@ jobs:
         run: |
           docker run --rm drone_camera timeout 20 ros2 run camera_ros camera_node 2>&1 | tee driver.log || true
           grep -i "no cameras available" driver.log
+      - name: Calibration
+        run: |
+          docker run --rm -v "$PWD:/repo" drone_camera python3 -m unittest tests/test_calibrate.py
+          docker run --rm -v "$PWD:/repo" drone_camera python3 tests/check_calibration.py
       - name: Depth and SLAM
         run: docker run --rm -v "$PWD:/repo" drone_camera python3 tests/check_pipeline.py
       - name: Dashboard

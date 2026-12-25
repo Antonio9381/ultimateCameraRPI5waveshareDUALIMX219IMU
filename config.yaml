@@ -28,6 +28,14 @@ features:
     params:
       localization: false          # true = reuse the saved map instead of building one
 
+  # Web page at http://<the Pi's address>:8080. Anyone on the same network can open it.
+  dashboard:
+    enabled: false
+    params:
+      port: 8080
+      max_fps: 10                  # most pictures per second sent for each view
+      allow_control: true          # false = view only
+
   # Not built yet. The launcher stops with a message if you turn these on.
   mapping_3d: {enabled: false}          # needs slam
   obstacle_detection: {enabled: false}  # needs depth

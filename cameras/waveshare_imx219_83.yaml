@@ -12,7 +12,9 @@ params:
   sensor_mode: "1640:1232" # uses the whole sensor; small modes crop the picture
   format: BGR888
 
-# Made by calibrating the pair. Paths are relative to this repo.
+lens_gap: 0.060  # metres between the lenses, to check the calibration against
+
+# Made by ./docker.sh calibrate. Paths are relative to this repo.
 calibration:
   left: calibration/left.yaml
   right: calibration/right.yaml

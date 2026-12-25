@@ -7,6 +7,7 @@ Items marked *(proposed)* are not decided yet.
 ## Commands
 
 - `./docker.sh build`, then `./docker.sh run`: build and start on the Pi. Options after either word go to `run.py`.
+- `./docker.sh calibrate --square 25`: make the calibration files on the Pi, using a web page on port 8090 and `docs/checkerboard_a4.pdf`. `calibrate.py` is Python because it is a setup tool, not a flight node.
 - `python3 run.py`: start what `config.yaml` turns on. `--dry-run` prints the commands, `--check` tests whether the machine is ready, `--list` shows features and params.
 - `python3 -m unittest discover tests`: launcher tests. They need PyYAML and Linux, but not ROS 2 or a camera.
 - `tests/check_pipeline.py`: runs real depth and SLAM on made-up pictures inside Docker. GitHub runs it on every push that changes code.
@@ -18,6 +19,8 @@ Items marked *(proposed)* are not decided yet.
 - `features/<name>.yaml`: one feature's packages, params with defaults, the features it needs, and its commands. Adding a feature means adding a file here. `run.py` shouldn't need to change.
 - `run.py`: reads the config, starts the commands, and stops everything if one of them stops. A command that uses `{control}`, such as the dashboard, can change settings live. `LiveControl` in `run.py` describes the files it uses. In that mode, a crash stops only its own feature.
 - `Dockerfile`: builds the camera driver, then installs only the packages the config needs. A package in this repo is built when an enabled feature lists its name under `packages`. Its dependencies come from its `package.xml`.
+- `calibration/`: made on each drone and not in git, because every camera differs. It only fits the picture size it was made with, so calibrate again after changing `width`, `height` or `sensor_mode`.
+- `dashboard/`: the C++ web dashboard. See `dashboard/README.md`.
 - `cameras/test_pattern.yaml`: made-up pictures, for working without a camera.
 
 ## Design

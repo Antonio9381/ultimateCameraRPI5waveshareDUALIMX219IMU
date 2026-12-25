@@ -5,8 +5,9 @@ params:
   width: 640
   height: 480
   fps: 10
+  board: false  # true = show a moving checkerboard, to try the calibration
 commands:
-  camera: python3 {repo}/tests/fake_camera.py {width} {height} {fps}
+  camera: python3 {repo}/tests/fake_camera.py {width} {height} {fps} {board}
   mount: >-
     ros2 run tf2_ros static_transform_publisher --x {mount_x} --y {mount_y} --z {mount_z}
     --roll {mount_roll} --pitch {mount_pitch} --yaw {mount_yaw}

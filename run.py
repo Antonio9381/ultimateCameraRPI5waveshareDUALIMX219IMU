@@ -5,6 +5,7 @@
   python3 run.py --dry-run              print the commands without starting them
   python3 run.py --check                check that this machine is ready, then stop
   python3 run.py --list                 show the features and their params
+  python3 run.py --camera-only          start the camera with every feature off
   python3 run.py --packages             print the ROS 2 packages the config needs
   python3 run.py --enable slam --disable depth
   python3 run.py --set depth.disparity_range=96 --set camera.fps=10
@@ -229,7 +230,8 @@ def find_problems(plan):
                             "./docker.sh build again with the same options.")
     for path in plan["calibration"]:
         if not path.is_file():
-            problems.append(f"Calibration file is missing: {path}")
+            problems.append(f"Calibration file is missing: {path}. "
+                            "To make it, run ./docker.sh calibrate --square 25")
     return problems
 
 
@@ -444,6 +446,7 @@ def main(argv=None):
     parser.add_argument("--config", default=ROOT / "config.yaml", help="config file to use")
     parser.add_argument("--enable", action="append", default=[], metavar="FEATURE")
     parser.add_argument("--disable", action="append", default=[], metavar="FEATURE")
+    parser.add_argument("--camera-only", action="store_true", help="turn every feature off")
     parser.add_argument("--set", action="append", default=[], metavar="FEATURE.PARAM=VALUE")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="print the commands only")
@@ -459,6 +462,9 @@ def main(argv=None):
             print_list(cameras, manifests)
             return 0
         config = apply_cli(load_yaml(args.config), args)
+        if args.camera_only:
+            for entry in config["features"].values():
+                entry["enabled"] = False
         plan = make_plan(config, cameras, manifests, control)
     except ConfigError as err:
         print(f"Config error: {err}", file=sys.stderr)
