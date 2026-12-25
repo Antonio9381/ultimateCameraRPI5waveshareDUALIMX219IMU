@@ -8,7 +8,7 @@ This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tr
 
 - **[Part 1: First-time setup](#part-1-first-time-setup)**, done once: [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Check depth](#6-check-depth) · [7. Try SLAM](#7-try-slam) · [8. Choose what starts](#8-choose-what-starts)
 - **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
-- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Dashboard](#dashboard-settings) · [Gestures](#gesture-settings)
+- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [Dashboard](#dashboard-settings) · [Gestures](#gesture-settings)
 - **More**: [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
 
 ---
@@ -453,6 +453,7 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 |---|---|---|---|
 | `depth` | Distance to everything in view, as a picture and as 3D points | Yes | On |
 | `slam` | Tracks the drone's position and builds a map | Yes | Off |
+| `gate_detection` | Finds pink racing gates and their distance, fast | Yes | Off |
 | `dashboard` | Web page to watch and control everything | No | Off |
 | `obstacle_detection` | Distance to the nearest obstacle in each direction. Starts `depth` itself | Yes | Off |
 | `gesture_recognition` | Names hand gestures, such as a thumb up | No | Off |
@@ -463,7 +464,6 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 | Feature | What it will do |
 |---|---|
 | `mapping_3d` | Build a 3D map while flying |
-| `gate_detection` | Find pink racing gates and their distance |
 | `qr_codes` | Read QR codes and find where they are |
 | `image_recognition` | Name the objects in the picture |
 | `object_tracking` | Follow a chosen object |
@@ -568,6 +568,61 @@ ros2 topic echo /obstacles/scan --once
 - The left edge of the view, about 7° at the default settings (*calculated*), is always unknown, because the right camera can't see it. A higher `disparity_range` makes that strip wider.
 - Things closer than the [nearest distance depth can measure](#depth-settings), 0.42 m by default, usually show as unknown.
 - Heights are measured from the drone's own tilt. When it leans forward, the floor ahead can count as an obstacle.
+
+## Racing gate settings
+
+Finds a gate by its pink colour in the left picture, and works out the distance from the gate's real size. It works with a pink patch in each corner or with a whole pink frame. It has been tested with drawn gates only.
+
+**1. Measure your gate** from outer pink edge to outer pink edge, and put the size in `config.yaml`. If the size is 10% wrong, every distance is 10% wrong.
+
+```yaml
+  gate_detection:
+    enabled: true
+    params:
+      gate_width: 1.5
+      gate_height: 1.5
+```
+
+**2. Build and start it:**
+
+```bash
+./docker.sh build --enable gate_detection --enable dashboard
+./docker.sh run --disable depth --enable gate_detection --enable dashboard --set camera.fps=<fps>
+```
+
+| `<fps>` | When |
+|---|---|
+| `15` | First tests by hand |
+| `40` | Fast flight. At 10 m/s the drone moves 25 cm between pictures, instead of 67 cm at 15 |
+
+**3. Set the colour.** On the web page, pick `/gate/image` under **Views**. Everything that counts as pink is bright green, and a found gate has a white outline and its distance. Change the settings below until only the gate is green.
+
+**4. Check it with a tape measure** at a few distances.
+
+These go under `features: gate_detection: params:`. For one run, use `--set gate_detection.<setting>=<value>`:
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `gate_width`, `gate_height` | `1.5`, `1.5` | Metres, 0.05 to 20 | The gate's size between the outer edges of the pink parts |
+| `hue_min`, `hue_max` | `290`, `345` | 0 to 360 | The range of colours that count as pink, in degrees on a colour wheel. Purple is about 280, pink 330 and red 360. If `hue_min` is the larger one, the range passes through red |
+| `saturation_min` | `80` | 0 to 255 | Raise it to ignore pale colours. Lower it if the gate looks washed out |
+| `brightness_min` | `70` | 0 to 255 | Raise it to ignore dark colours. Lower it in poor light |
+| `min_area` | `12` | Pixels, 1 to 10000 | Smaller pink spots are ignored. Raise it if specks are picked up. Lower it to see gates further away |
+
+**Using the result in your flight program**
+
+- `/gate/pose` is measured from the left camera: `x` is to the right, `y` is down and `z` is forward, in metres. Use its `frame_id` with ROS 2's `tf2` to turn it into the drone's own directions.
+- Its time is when the picture was taken, so you can allow for how far the drone has moved since.
+- `/gate/distance` is sent for every picture. If it stops completely, the camera or this feature has stopped.
+- Results aren't smoothed. The flight program should ignore sudden jumps.
+- Every 10 seconds the terminal shows the pictures per second, and the time from taking the picture to the result.
+
+**What it can't do yet**
+
+- All four corners must be in view. With a 1.5 m gate straight ahead, that ends about 1.4 m away (*calculated*), so the drone flies the last part without it.
+- If two gates touch or overlap in the picture, their pink can run together. It then usually reports no gate, or is less exact.
+- A gate that isn't square needs the drone to roll less than 45°. A square gate gives the right position at any roll, but not the right direction.
+- Fast movement blurs and bends the picture. Start slowly, because the safe speed hasn't been measured.
 
 ## Dashboard settings
 
@@ -676,6 +731,9 @@ A topic is a named stream of data that any ROS 2 program can read. These are the
 | `/gesture_recognition/detections` | Each hand's gesture and place in the picture | `gesture_recognition` |
 | `/gesture_recognition/image` | The left picture with the hands drawn on it | `gesture_recognition` |
 | `/rtabmap/map` | The map from above | `slam` |
+| `/gate/distance` | Metres to the nearest gate's centre. `nan` means no gate is seen | `gate_detection` |
+| `/gate/pose` | Where that gate is and which way it faces. Sent only while one is seen | `gate_detection` |
+| `/gate/image` | The left picture with the gate drawn on it | `gate_detection` |
 
 To look at them while everything runs, use `./docker.sh shell` in a second terminal:
 
