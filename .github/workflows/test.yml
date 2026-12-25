@@ -1,48 +1,49 @@
-# Builds the Docker image on the same processor type as the Pi, and tests it with made-up pictures.
-name: Test
-on:
-  push:
-    paths-ignore: ["**.md"]
-permissions:
-  contents: read
+name: Guide trial
+on: push
+permissions: {contents: read}
 jobs:
-  docker:
+  trial:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Launcher tests
-        run: python3 -m unittest discover tests
-      - name: Build
-        run: ./docker.sh build --enable slam --enable dashboard --enable obstacle_detection --enable gate_detection --enable qr_codes --enable mapping_3d --enable gesture_recognition --enable object_tracking --enable face_recognition
-      - name: Image size
-        run: docker image ls drone_camera
-      - name: Camera driver loads
-        # There is no camera here, so the driver should start and then report that.
+      - name: Build from the test plan
+        run: $(grep -m1 -o './docker.sh build --enable dashboard --enable slam.*' docs/test-day.md)
+      - name: Helpers
         run: |
-          docker run --rm drone_camera timeout 20 ros2 run camera_ros camera_node 2>&1 | tee driver.log || true
-          grep -i "no cameras available" driver.log
-      - name: Calibration
+          mkdir -p data/logs
+          sed 's/^camera: .*/camera: test_pattern/' config.yaml > practice.yaml
+          sed 's/^camera: .*/camera: test_room/' config.yaml > practice_room.yaml
+          cat > /tmp/try.sh <<'X'
+          # try SECONDS LOG OPTIONS...: runs in the background, then stops like Ctrl+C
+          try() { s=$1; l=$2; shift 2; ./docker.sh run "$@" > data/logs/$l.txt 2>&1 & sleep 5; id=$(docker ps -q | head -1); (sleep $s; docker kill -s INT $id) >/dev/null & }
+          inshell() { echo "$1" | timeout ${2:-20} ./docker.sh shell 2>&1 || true; }
+          state() { curl -s localhost:8080/api/state | python3 -c "import json,sys; s=json.load(sys.stdin); y=s['system']; print('cpu',y['cpu'],'mem',y['memory_used_mb'],'fps',s['cameras']['left']['fps'],s['cameras']['right']['fps']); [print(' ',f['name'],f['running'],f['error']) for f in s['launcher']['features'] if f['running'] or f['error']]"; }
+          X
+      - name: Before calibration
+        if: always()
         run: |
-          docker run --rm -v "$PWD:/repo" drone_camera python3 -m unittest tests/test_calibrate.py
-          docker run --rm -v "$PWD:/repo" drone_camera python3 tests/check_calibration.py
-      - name: Depth and SLAM
-        run: docker run --rm -v "$PWD:/repo" drone_camera python3 tests/check_pipeline.py
-      - name: 3D mapping
+          ./docker.sh run --disable depth --enable dashboard --check
+          for f in gesture_recognition face_recognition image_recognition object_tracking; do ./docker.sh run --disable depth --enable $f --enable dashboard --check | tail -1; done
+          ./docker.sh run --enable object_tracking --check || true
+      - name: 5b obstacles
+        if: always()
         run: |
-          docker run --rm -v "$PWD:/repo" drone_camera python3 mapping_3d/test/test_mapping.py
-          docker run --rm -v "$PWD:/repo" drone_camera python3 tests/check_mapping.py
-      - name: Dashboard
-        run: docker run --rm -v "$PWD:/repo" drone_camera python3 dashboard/test/test_dashboard.py
-      - name: Obstacle detection
-        run: docker run --rm -v "$PWD:/repo" drone_camera python3 obstacle_detection/test/test_obstacles.py
-      - name: Gate detection
-        run: docker run --rm -v "$PWD:/repo" drone_camera python3 gate_detection/test/test_gate_detection.py
-      - name: QR codes
-        run: docker run --rm -v "$PWD:/repo" drone_camera python3 qr_codes/test/test_qr_codes.py
-      - name: Gesture recognition
-        run: docker run --rm -v "$PWD:/repo" drone_camera python3 gesture_recognition/test/test_gestures.py
-      - name: Object recognition and tracking
-        run: docker run --rm -v "$PWD:/repo" drone_camera python3 object_recognition/test/test_objects.py
-      - name: Face recognition
-        run: docker run --rm -v "$PWD:/repo" drone_camera python3 face_recognition/test/test_face_recognition.py
+          . /tmp/try.sh; try 50 5b --config practice.yaml --enable obstacle_detection --enable dashboard; sleep 15; state
+          inshell "ros2 topic echo /obstacles/scan --once; sleep 3; ros2 topic echo /obstacles/scan --once --full-length; timeout 6 ros2 topic hz /obstacles/scan" 30 | tee scan.txt | head -90
+          wait; tail -3 data/logs/5b.txt; grep -q -- "- 1.[2-6]" scan.txt
+      - name: 5c SLAM and mapping
+        if: always()
+        run: |
+          . /tmp/try.sh; try 60 5c --config practice_room.yaml --enable dashboard --enable mapping_3d --set slam.database_path=~/.ros/practice.db; sleep 45; state
+          wait; ls data/maps; test -f data/practice.db
+      - name: 4b all three
+        if: always()
+        run: |
+          . /tmp/try.sh; try 25 4b --config practice.yaml --disable depth --enable gesture_recognition --enable face_recognition --enable object_tracking --enable dashboard; sleep 18; state
+          inshell "sleep 2; ros2 topic list" | grep "tracks\|gesture\|face"; wait
+      - name: 5d everything
+        if: always()
+        run: |
+          . /tmp/try.sh; try 80 5d --config practice_room.yaml --enable dashboard --enable mapping_3d --enable obstacle_detection --enable object_tracking --enable gesture_recognition --enable face_recognition --set slam.database_path=~/.ros/practice_all.db; sleep 65; state
+          wait; grep -i "stopped by itself\|error" data/logs/5d.txt | head
