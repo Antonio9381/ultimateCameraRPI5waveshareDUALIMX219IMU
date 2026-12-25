@@ -1,3 +1,19 @@
-# Placeholder. To build it: add packages, params and commands (see depth.yaml), then remove "planned".
+# Publishes /gate/pose (where the gate is) and /gate/distance (metres, or NaN when no gate is seen).
+# /gate/image shows what it sees, for example on the dashboard. Uses the left camera only.
 description: Find pink racing gates and their distance, fast
-planned: true
+packages: [drone_camera_gate_detection]
+needs_calibration: true
+params:
+  gate_width: 1.5              # metres between the outer edges of the pink parts. Measure yours
+  gate_height: 1.5
+  hue_min: 290                 # the pink range, in degrees on the colour wheel
+  hue_max: 345
+  saturation_min: 80           # 0 to 255. Higher ignores pale colours
+  brightness_min: 70           # 0 to 255. Higher ignores dark colours
+  min_area: 12                 # pixels. Smaller pink spots are ignored
+commands:
+  gate_detection: >-
+    ros2 run drone_camera_gate_detection gate_detection_node --ros-args
+    -p gate_width:={gate_width} -p gate_height:={gate_height}
+    -p hue_min:={hue_min} -p hue_max:={hue_max}
+    -p saturation_min:={saturation_min} -p brightness_min:={brightness_min} -p min_area:={min_area}

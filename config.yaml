@@ -43,10 +43,24 @@ features:
       max_fps: 10                  # most pictures per second sent for each view
       allow_control: true          # false = view only
 
+  # Nearest obstacle in each direction. Turns depth on too.
+  obstacle_detection:
+    enabled: false
+    params:
+      max_range: 5.0               # metres
+      height_above: 0.3            # metres above and below the drone's centre that count
+      height_below: 0.3
+
+  # Finds pink racing gates and their distance. Measure your gate first, because every
+  # distance depends on its size.
+  gate_detection:
+    enabled: false
+    params:
+      gate_width: 1.5              # metres between the outer edges of the pink parts
+      gate_height: 1.5
+
   # Not built yet. The launcher stops with a message if you turn these on.
   mapping_3d: {enabled: false}          # needs slam
-  obstacle_detection: {enabled: false}  # needs depth
-  gate_detection: {enabled: false}      # pink racing gates
   qr_codes: {enabled: false}
   image_recognition: {enabled: false}
   object_tracking: {enabled: false}

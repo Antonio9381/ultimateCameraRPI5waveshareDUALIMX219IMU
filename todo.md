@@ -13,6 +13,7 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [x] Tests run automatically on GitHub
 - [x] Calibrate command with a web page and a printable board, tested with drawn pictures (not the Pi)
 - [x] Dashboard, tested with made-up pictures (not the Pi)
+- [x] `obstacle_detection` C++ node, tested with made-up depth (not the Pi)
 
 ## Step 1: both cameras in ROS 2
 
@@ -43,8 +44,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 ## Step 4: obstacles and 3D mapping
 
 - [ ] C++ workspace, with one package per node we write
-- [ ] `obstacle_detection`: C++ node that reports the nearest obstacle in each direction from the depth map
-- [ ] Test it by hand against walls, poles and thin branches
+- [ ] `/obstacles/scan` is published on the Pi. Record its speed and CPU use
+- [ ] Test `obstacle_detection` by hand against walls, poles and thin branches
 - [ ] `mapping_3d`: publish and save a 3D map from SLAM
 - [ ] Limit the map's memory use for long flights
 
@@ -53,9 +54,10 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [ ] Get the gate's width and height, and which parts are pink
 - [ ] Record test video of the gate in different light
 - [ ] Choose a faster camera mode, and check how much of the view it loses
-- [ ] `gate_detection`: C++ node that finds the pink corners
-- [ ] Work out distance and angle to the gate from its known size
-- [ ] Measure the delay from capture to result
+- [x] `gate_detection`: C++ node that finds the pink corners, tested with drawn gates (not the Pi)
+- [x] Work out distance and angle to the gate from its known size, tested with drawn gates (not the Pi)
+- [ ] Set the pink range with the real gate, and compare distances with a tape measure
+- [ ] Measure the delay from capture to result on the Pi (the node prints it every 10 seconds)
 - [ ] Measure how speed and vibration affect the result, and set a safe speed limit
 
 ## Step 6: features that use one camera
