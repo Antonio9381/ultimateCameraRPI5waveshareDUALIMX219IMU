@@ -1,4 +1,18 @@
-# Placeholder. To build it: add packages, params and commands (see depth.yaml), then remove "planned".
-description: Warn about obstacles and how far away they are
+# Publishes /obstacles/scan (distance to the nearest obstacle in each direction) and
+# /obstacles/points (the same obstacles in 3D). In the scan, inf is clear and nan is unknown.
+description: Nearest obstacle in each direction
+packages: [drone_camera_obstacles]
 needs: [depth]
-planned: true
+needs_calibration: true
+params:
+  max_range: 5.0               # metres. Anything further away is ignored
+  min_range: 0.2               # metres. Anything closer is ignored, such as the drone's own parts
+  sector_degrees: 5.0          # width of one direction
+  height_above: 0.3            # metres above the drone's centre that count as in the way
+  height_below: 0.3            # metres below it
+  min_points: 40               # depth pixels that must agree. Lower finds thinner things
+commands:
+  obstacle_detection: >-
+    ros2 run drone_camera_obstacles obstacle_node --ros-args
+    -p max_range:={max_range} -p min_range:={min_range} -p sector_degrees:={sector_degrees}
+    -p height_above:={height_above} -p height_below:={height_below} -p min_points:={min_points}
