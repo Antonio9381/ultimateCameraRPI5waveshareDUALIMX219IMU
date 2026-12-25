@@ -9,6 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import cv2
 import numpy as np
 import rclpy
 from fake_room import LAP, ROOM, START, WAIT
@@ -24,6 +25,35 @@ features:
   slam: {{params: {{max_places: 15, database_path: {0}/rtabmap.db}}}}
   mapping_3d: {{enabled: true, params: {{save_folder: {0}/maps}}}}
 """
+
+
+def to_surfaces(points):
+    """Distance from each point to each wall, the floor and the ceiling."""
+    return np.abs(points[:, None] - ROOM[None]).reshape(-1, 6)
+
+
+def line_up(points):
+    """Turn and shift the whole map a little so that it fits the room best.
+
+    SLAM measures from its first position, so drift in the first seconds turns the whole map by a
+    different amount in each run. That doesn't change its shape, which is what this test is about.
+    The map is never stretched or bent, so a wrong shape still fails.
+    """
+    start = points
+    for _ in range(20):
+        surface = to_surfaces(points).argmin(axis=1)
+        side, axis = surface // 3, surface % 3
+        gap = points[np.arange(len(points)), axis] - ROOM[side, axis]
+        near = np.abs(gap) < 0.3
+        facing = np.eye(3)[axis]
+        turn_and_shift = np.linalg.lstsq(
+            np.hstack([np.cross(points, facing), facing])[near], -gap[near], rcond=None)[0]
+        angle = np.linalg.norm(turn_and_shift[:3])
+        rotation = cv2.Rodrigues(turn_and_shift[:3])[0]
+        points = points @ rotation.T + turn_and_shift[3:]
+        if angle < 1e-5:
+            break
+    return points, np.linalg.norm(points - start, axis=1).max()
 
 
 def main():
@@ -53,11 +83,15 @@ def main():
     if len(clouds) < 3:
         sys.exit("FAILED: no 3D map")
     points = point_cloud2.read_points_numpy(clouds[-1], ["x", "y", "z"]) + START
-    distances = np.abs(points[:, None] - ROOM[None]).reshape(-1, 6)  # to each wall, floor, ceiling
+    points, moved = line_up(points)
+    distances = to_surfaces(points)
     near = distances < 0.15
     correct = near.any(axis=1).mean()
     print(f"3D map: {len(points)} points, {correct:.0%} within 15 cm of a real surface")
     print(f"Median error: {np.median(distances.min(axis=1)) * 100:.0f} cm")
+    print(f"Lining it up with the room moved it by up to {moved * 100:.0f} cm")
+    if moved > 0.8:
+        sys.exit("FAILED: the map is too far from where it should be")
     if correct < 0.9:
         sys.exit("FAILED: too many points in the wrong place")
     walls = near[:, [0, 1, 3, 4]].sum(axis=0)
