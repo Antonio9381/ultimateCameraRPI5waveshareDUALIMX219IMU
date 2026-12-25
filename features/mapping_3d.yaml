@@ -1,4 +1,17 @@
-# Placeholder. To build it: add packages, params and commands (see depth.yaml), then remove "planned".
-description: Build a 3D map while flying
+# Publishes /mapping_3d/cloud (the whole flight as 3D points) and saves it as a .ply file.
+# SLAM forgets old places to save memory (max_places in slam.yaml). This keeps their points.
+description: 3D map of the whole flight, saved to a file
+packages: [drone_camera_mapping]
 needs: [slam]
-planned: true
+needs_calibration: true
+params:
+  voxel_size: 0.05             # metres between points. SLAM's own detail is 0.05, so lower adds nothing
+  max_points: 2000000          # when the map is full, detail drops instead of the map growing
+  publish_every: 2.0           # seconds
+  save_every: 60.0             # seconds. 0 = save only when asked
+  save_folder: ~/.ros/maps
+commands:
+  mapping_3d: >-
+    ros2 run drone_camera_mapping mapping_node --ros-args
+    -p voxel_size:={voxel_size} -p max_points:={max_points} -p publish_every:={publish_every}
+    -p save_every:={save_every} -p save_folder:={save_folder}

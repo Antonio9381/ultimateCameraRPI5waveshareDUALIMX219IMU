@@ -23,9 +23,11 @@ Items marked *(proposed)* are not decided yet.
 - `calibration/`: made on each drone and not in git, because every camera differs. It only fits the picture size it was made with, so calibrate again after changing `width`, `height` or `sensor_mode`.
 - `dashboard/`: the C++ web dashboard. See `dashboard/README.md`.
 - `obstacle_detection/`: the C++ obstacle node. In `/obstacles/scan`, `inf` means clear and `nan` means unknown. Whatever steers the drone must treat unknown as not safe.
+- `qr_codes/`: the C++ QR code node. `src/reader.cpp` finds and measures the codes and has no ROS in it.
+- `mapping_3d/`: the C++ map node. SLAM drops old places from memory (`max_places`), so this node fetches each place's points once, keeps them, and moves them when SLAM corrects a position.
 - `face_recognition/`: the C++ face recognition node, and `enroll`, which takes a person's photos with the camera. CMake downloads the two models while building.
 - `faces/`: one folder of photos per enrolled person. Made on each drone. Never commit it, copy it into the Docker image, or add anyone's photos to the tests.
-- `cameras/test_pattern.yaml`: made-up pictures, for working without a camera.
+- `cameras/test_pattern.yaml`: made-up pictures, for working without a camera. `test_room.yaml` is a room the camera moves through, for SLAM and mapping.
 
 ## Design
 

@@ -27,6 +27,21 @@ features:
     enabled: false
     params:
       localization: false          # true = reuse the saved map instead of building one
+      max_places: 600              # places SLAM keeps in memory. 0 = no limit
+
+  # 3D map of the whole flight, saved in data/maps/. Turns SLAM on too.
+  mapping_3d:
+    enabled: false
+    params:
+      max_points: 2000000          # a full map loses detail instead of growing
+      save_every: 60.0             # seconds. 0 = save only when asked
+
+  # Reads QR codes and measures where they are. Every distance depends on the size.
+  qr_codes:
+    enabled: false
+    params:
+      size: 0.10                   # width of the printed code in metres, without its white margin
+      max_fps: 10.0                # most pictures read per second
 
   # Names the people you have enrolled with ./docker.sh enroll. Everyone else is "unknown".
   face_recognition:
@@ -60,8 +75,6 @@ features:
       gate_height: 1.5
 
   # Not built yet. The launcher stops with a message if you turn these on.
-  mapping_3d: {enabled: false}          # needs slam
-  qr_codes: {enabled: false}
   image_recognition: {enabled: false}
   object_tracking: {enabled: false}
   gesture_recognition: {enabled: false}

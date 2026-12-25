@@ -52,6 +52,11 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("Features: rectify, depth, slam\n", out)
         self.assertEqual(out.count("# rectify_left"), 1)
 
+    def test_mapping_starts_slam_with_its_memory_limit(self):
+        _, out, _ = dry_run("--enable", "mapping_3d", "--set", "slam.max_places=50")
+        self.assertIn("Features: rectify, depth, slam, mapping_3d\n", out)
+        self.assertIn("'args:=--Rtabmap/MemoryThr 50'", out)
+
     def test_params_reach_the_command(self):
         _, out, _ = dry_run(config=CAMERA + "camera_params: {fps: 20}\n"
                             "features: {depth: {enabled: true, params: {disparity_range: 96}}}\n")
