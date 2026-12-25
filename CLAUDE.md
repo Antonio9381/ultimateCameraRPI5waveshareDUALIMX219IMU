@@ -45,7 +45,7 @@ Items marked *(proposed)* are not decided yet.
 - Depth uses `stereo_image_proc`. SLAM uses RTAB-Map.
 - ROS 2 programs on the same network see each other. Give each drone its own `ROS_DOMAIN_ID`, or their images will mix.
 
-- `gate_detection` is planned to use one camera and the gate's known size, not the depth map, because it must be fast *(proposed)*.
+- `gate_detection/` uses the left camera and the gate's known size, not the depth map, because it must be fast *(proposed)*. `src/detector.cpp` has no ROS in it. `gate_detection/test/test_gate_detection.py` runs the node on drawn gates.
 
 ## Working files
 
