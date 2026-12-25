@@ -54,9 +54,10 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [ ] Get the gate's width and height, and which parts are pink
 - [ ] Record test video of the gate in different light
 - [ ] Choose a faster camera mode, and check how much of the view it loses
-- [ ] `gate_detection`: C++ node that finds the pink corners
-- [ ] Work out distance and angle to the gate from its known size
-- [ ] Measure the delay from capture to result
+- [x] `gate_detection`: C++ node that finds the pink corners, tested with drawn gates (not the Pi)
+- [x] Work out distance and angle to the gate from its known size, tested with drawn gates (not the Pi)
+- [ ] Set the pink range with the real gate, and compare distances with a tape measure
+- [ ] Measure the delay from capture to result on the Pi (the node prints it every 10 seconds)
 - [ ] Measure how speed and vibration affect the result, and set a safe speed limit
 
 ## Step 6: features that use one camera
