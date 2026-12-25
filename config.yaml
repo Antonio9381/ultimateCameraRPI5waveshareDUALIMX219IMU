@@ -28,6 +28,13 @@ features:
     params:
       localization: false          # true = reuse the saved map instead of building one
 
+  # Reads QR codes and measures where they are. Every distance depends on the size.
+  qr_codes:
+    enabled: false
+    params:
+      size: 0.10                   # width of the printed code in metres, without its white margin
+      max_fps: 10.0                # most pictures read per second
+
   # Web page at http://<the Pi's address>:8080. Anyone on the same network can open it.
   dashboard:
     enabled: false
@@ -54,7 +61,6 @@ features:
 
   # Not built yet. The launcher stops with a message if you turn these on.
   mapping_3d: {enabled: false}          # needs slam
-  qr_codes: {enabled: false}
   image_recognition: {enabled: false}
   object_tracking: {enabled: false}
   gesture_recognition: {enabled: false}
