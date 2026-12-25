@@ -21,6 +21,7 @@ Items marked *(proposed)* are not decided yet.
 - `Dockerfile`: builds the camera driver, then installs only the packages the config needs. A package in this repo is built when an enabled feature lists its name under `packages`. Its dependencies come from its `package.xml`.
 - `calibration/`: made on each drone and not in git, because every camera differs. It only fits the picture size it was made with, so calibrate again after changing `width`, `height` or `sensor_mode`.
 - `dashboard/`: the C++ web dashboard. See `dashboard/README.md`.
+- `qr_codes/`: the C++ QR code node. `src/reader.cpp` finds and measures the codes and has no ROS in it.
 - `cameras/test_pattern.yaml`: made-up pictures, for working without a camera.
 
 ## Design

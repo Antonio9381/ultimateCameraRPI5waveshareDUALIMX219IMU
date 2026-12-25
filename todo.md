@@ -60,7 +60,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 
 ## Step 6: features that use one camera
 
-- [ ] `qr_codes`: read the code and its position
+- [x] `qr_codes`: read the code and its position, tested with drawn codes (not the Pi)
+- [ ] Print a code, compare `qr_codes` distances with a tape measure, and record its speed and CPU use on the Pi
 - [ ] `image_recognition`: choose a small model that runs on the Pi, with a suitable licence
 - [ ] `object_tracking`: follow a chosen object
 - [ ] `gesture_recognition`

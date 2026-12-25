@@ -8,7 +8,7 @@ This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tr
 
 - **[Part 1: First-time setup](#part-1-first-time-setup)**, done once: [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Check depth](#6-check-depth) · [7. Try SLAM](#7-try-slam) · [8. Choose what starts](#8-choose-what-starts)
 - **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
-- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Dashboard](#dashboard-settings)
+- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Dashboard](#dashboard-settings) · [QR codes](#qr-code-settings)
 - **More**: [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
 
 ---
@@ -454,6 +454,7 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 | `depth` | Distance to everything in view, as a picture and as 3D points | Yes | On |
 | `slam` | Tracks the drone's position and builds a map | Yes | Off |
 | `dashboard` | Web page to watch and control everything | No | Off |
+| `qr_codes` | Reads QR codes and measures where they are | Yes | Off |
 | `rectify` | Straightens the pictures. Depth and SLAM start it themselves, so you don't need to | Yes | Not listed |
 
 **Planned, not built yet.** The launcher stops with a message if you turn one of these on:
@@ -463,7 +464,6 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 | `obstacle_detection` | Warn about obstacles and how far away they are |
 | `mapping_3d` | Build a 3D map while flying |
 | `gate_detection` | Find pink racing gates and their distance |
-| `qr_codes` | Read QR codes and find where they are |
 | `image_recognition` | Name the objects in the picture |
 | `object_tracking` | Follow a chosen object |
 | `gesture_recognition` | Recognise hand gestures |
@@ -545,6 +545,47 @@ These go under `features: dashboard: params:`. For one run:
 
 Changes made on the page last until you stop `run`. **Keep these settings** shows them as text to paste into your config file. That text leaves out `mount`, so keep your own `mount` line. More in the [dashboard README](../dashboard/README.md).
 
+## QR code settings
+
+Reads every QR code in the left picture. It works out where each one is from the size it was printed at. It has been tested with drawn codes only.
+
+**1. Measure your code** across its black area, without the white margin. All codes in view must be the same size. If the size is 10% wrong, every distance is 10% wrong. Keep a white margin at least four small squares wide around the code.
+
+**2. Build it in once, then start it:**
+
+```bash
+./docker.sh build --enable qr_codes --enable dashboard
+./docker.sh run --disable depth --enable qr_codes --enable dashboard --set qr_codes.size=<metres>
+```
+
+If you also use SLAM, add `--enable slam` to the build, because each build replaces the last one.
+
+**3. Check it.** On the web page, pick `/qr_codes/image` under **Views**. Each code has a green outline with its text and distance. Compare the distance with a tape measure.
+
+These go under `features: qr_codes: params:`. For one run, use `--set qr_codes.<setting>=<value>`:
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `size` | `0.10` | Metres, above 0 | Width of the code's black area |
+| `max_fps` | `10.0` | Above 0 | Most pictures read per second. Lower it to use less CPU |
+
+**How far away it can read** (*from drawn pictures, for a 10 cm code turned slightly away*):
+
+| Text in the code | At 640 × 480 | At 1280 × 960 |
+|---|---|---|
+| Short, about 12 letters | 1.0 m | 2.0 m |
+| A web address, about 40 letters | 0.8 m | 1.6 m |
+
+A code twice as wide can be read from twice as far. Short text helps too, because it needs fewer squares. Blur, poor light and steep angles shorten these distances.
+
+**Using the result in your own program**
+
+- `/qr_codes/detections` is a `vision_msgs/Detection3DArray`. For each code, `results[0].hypothesis.class_id` is the text and `results[0].pose.pose` is where it is.
+- The position is the code's centre, measured from the left camera: `x` is to the right, `y` is down and `z` is forward, in metres.
+- The direction the code faces is less exact than its position, most of all when it is small in the picture.
+- An empty list means no code was seen. If messages stop completely, the camera or this feature has stopped.
+- Anyone can print a QR code. Check the text before your program acts on it.
+
 ---
 
 # Practise without a camera
@@ -579,6 +620,8 @@ A topic is a named stream of data that any ROS 2 program can read. These are the
 | `/stereo/left/image_raw`, `/stereo/right/image_raw` | Camera pictures | Camera |
 | `/stereo/left/camera_info`, `/stereo/right/camera_info` | Calibration values | Camera |
 | `/stereo/left/image_rect`, `/stereo/right/image_rect` | Straightened pictures | `rectify` |
+| `/qr_codes/detections` | What each QR code says and where it is. Empty when none is seen | `qr_codes` |
+| `/qr_codes/image` | The left picture with the codes outlined | `qr_codes` |
 | `/stereo/disparity` | Depth map, as the shift between the two pictures | `depth` |
 | `/stereo/points2` | Depth as 3D points | `depth` |
 | `/rtabmap/odom` | Where the drone is | `slam` |
