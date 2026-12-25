@@ -80,7 +80,10 @@ void draw(cv::Mat & picture, const Code & code, const std::optional<Pose> & pose
     label += distance;
   }
   const cv::Rect box = cv::boundingRect(outline);
-  const cv::Point at(std::max(box.x, 2), box.y > 24 ? box.y - 8 : box.y + box.height + 20);
+  const int width = cv::getTextSize(label, cv::FONT_HERSHEY_SIMPLEX, 0.55, 4, nullptr).width;
+  const cv::Point at(  // moved left when it would run off the picture
+    std::max(std::min(box.x, picture.cols - width - 2), 2),
+    box.y > 24 ? box.y - 8 : box.y + box.height + 20);
   cv::putText(picture, label, at, cv::FONT_HERSHEY_SIMPLEX, 0.55, black, 4, cv::LINE_AA);
   cv::putText(picture, label, at, cv::FONT_HERSHEY_SIMPLEX, 0.55, green, 1, cv::LINE_AA);
 }
