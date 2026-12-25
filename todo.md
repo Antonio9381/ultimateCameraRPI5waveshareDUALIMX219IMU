@@ -65,8 +65,9 @@ Work through the steps in order. Tick a task only after checking it works, on th
 
 - [x] `qr_codes`: read the code and its position, tested with drawn codes (not the Pi)
 - [ ] Print a code, compare `qr_codes` distances with a tape measure, and record its speed and CPU use on the Pi
-- [ ] `image_recognition`: choose a small model that runs on the Pi, with a suitable licence
-- [ ] `object_tracking`: follow a chosen object
+- [x] `image_recognition`: small model with a suitable licence, tested with pictures of a person and a cat (not the Pi)
+- [x] `object_tracking`: follow chosen objects, tested with pictures moved across the view (not the Pi)
+- [ ] Try both with the real camera on the drone, and record their speed and CPU use on the Pi
 - [ ] `gesture_recognition`
 - [ ] `face_recognition`
 

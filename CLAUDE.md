@@ -23,6 +23,7 @@ Items marked *(proposed)* are not decided yet.
 - `dashboard/`: the C++ web dashboard. See `dashboard/README.md`.
 - `obstacle_detection/`: the C++ obstacle node. In `/obstacles/scan`, `inf` means clear and `nan` means unknown. Whatever steers the drone must treat unknown as not safe.
 - `qr_codes/`: the C++ QR code node. `src/reader.cpp` finds and measures the codes and has no ROS in it.
+- `object_recognition/`: one C++ package with two nodes, because tracking follows what recognition finds. `image_recognition` finds and names objects (`src/detector.cpp`), and `object_tracking` numbers the chosen ones and picks a target (`src/tracker.cpp`). Neither of those two files has ROS in it. ONNX Runtime comes from the ROS package `onnxruntime_vendor`. Check any other version before using it, because some newer ones send usage data to Microsoft.
 - `mapping_3d/`: the C++ map node. SLAM drops old places from memory (`max_places`), so this node fetches each place's points once, keeps them, and moves them when SLAM corrects a position.
 - `cameras/test_pattern.yaml`: made-up pictures, for working without a camera. `test_room.yaml` is a room the camera moves through, for SLAM and mapping.
 
