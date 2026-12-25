@@ -1,3 +1,12 @@
-# Placeholder. To build it: add packages, params and commands (see depth.yaml), then remove "planned".
-description: Recognise faces
-planned: true
+# Publishes /face_recognition/detections (who is seen, and where in the picture) and
+# /face_recognition/image. People are the folders of photos in faces/, which stays off GitHub.
+description: Name the people you have enrolled
+packages: [drone_camera_face_recognition]
+params:
+  threshold: 0.4               # how alike a face must be to get a name. Higher = fewer wrong names
+  min_face: 30                 # narrowest face to recognise, in pixels. Higher is faster
+  max_fps: 5.0                 # most pictures checked per second
+commands:
+  face_recognition: >-
+    ros2 run drone_camera_face_recognition face_recognition_node --ros-args
+    -p faces_dir:={repo}/faces -p threshold:={threshold} -p min_face:={min_face} -p max_fps:={max_fps}

@@ -57,6 +57,13 @@ features:
       objects: person              # such as: person, dog, car    or: all
       lost_time: 1.0               # seconds an object may be hidden and keep its number
 
+  # Names the people you have enrolled with ./docker.sh enroll. Everyone else is "unknown".
+  face_recognition:
+    enabled: false
+    params:
+      threshold: 0.4               # how alike a face must be to get a name. Higher = fewer wrong names
+      max_fps: 5.0                 # most pictures checked per second
+
   # Web page at http://<the Pi's address>:8080. Anyone on the same network can open it.
   dashboard:
     enabled: false
@@ -89,6 +96,3 @@ features:
       max_fps: 10.0                # most pictures checked per second
       hold_time: 0.5               # seconds a gesture must last before it counts
       min_confidence: 0.5          # from 0 to 1. Higher gives fewer wrong gestures but misses more
-
-  # Not built yet. The launcher stops with a message if you turn these on.
-  face_recognition: {enabled: false}

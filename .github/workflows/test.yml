@@ -14,7 +14,7 @@ jobs:
       - name: Launcher tests
         run: python3 -m unittest discover tests
       - name: Build
-        run: ./docker.sh build --enable slam --enable dashboard --enable obstacle_detection --enable gate_detection --enable qr_codes --enable mapping_3d --enable gesture_recognition --enable object_tracking
+        run: ./docker.sh build --enable slam --enable dashboard --enable obstacle_detection --enable gate_detection --enable qr_codes --enable mapping_3d --enable gesture_recognition --enable object_tracking --enable face_recognition
       - name: Image size
         run: docker image ls drone_camera
       - name: Camera driver loads
@@ -44,3 +44,5 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" drone_camera python3 gesture_recognition/test/test_gestures.py
       - name: Object recognition and tracking
         run: docker run --rm -v "$PWD:/repo" drone_camera python3 object_recognition/test/test_objects.py
+      - name: Face recognition
+        run: docker run --rm -v "$PWD:/repo" drone_camera python3 face_recognition/test/test_face_recognition.py

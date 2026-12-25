@@ -8,7 +8,7 @@ This guide takes you from a bare Raspberry Pi 5 to a live depth map and SLAM (tr
 
 - **[Part 1: First-time setup](#part-1-first-time-setup)**, done once: [1. Prepare the Pi](#1-prepare-the-pi) · [2. Get the code](#2-get-the-code) · [3. Build](#3-build) · [4. Test the cameras](#4-test-the-cameras) · [5. Calibrate](#5-calibrate) · [6. Check depth](#6-check-depth) · [7. Try SLAM](#7-try-slam) · [8. Choose what starts](#8-choose-what-starts)
 - **[Part 2: Each time you use it](#part-2-each-time-you-use-it)**: [Start](#start) · [Stop](#stop) · [When to repeat a setup step](#when-to-repeat-a-setup-step)
-- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings) · [QR codes](#qr-code-settings) · [Gestures](#gesture-settings) · [Objects](#object-recognition-and-tracking-settings)
+- **[Part 3: Configure](#part-3-configure)**: [Commands](#commands) · [config.yaml](#configyaml) · [Camera](#camera-settings) · [Mount](#mount-position) · [Features](#features) · [Depth](#depth-settings) · [SLAM](#slam-settings) · [Obstacle detection](#obstacle-detection-settings) · [Racing gates](#racing-gate-settings) · [3D mapping](#3d-mapping-settings) · [Dashboard](#dashboard-settings) · [QR codes](#qr-code-settings) · [Gestures](#gesture-settings) · [Objects](#object-recognition-and-tracking-settings) · [Face recognition](#face-recognition-settings)
 - **More**: [Practise without a camera](#practise-without-a-camera) · [ROS 2 topics](#ros-2-topics) · [Problems and fixes](#problems-and-fixes)
 
 ---
@@ -325,6 +325,7 @@ Keep the terminal open while you use it. It doesn't start by itself when the Pi 
 | `build` | Installs what the config needs | [Launcher options](#launcher-options) |
 | `run` | Starts everything that is on | [Launcher options](#launcher-options) |
 | `calibrate` | Makes the calibration files | [Calibration options](#all-calibration-options) |
+| `enroll` | Photographs a person for [face recognition](#face-recognition-settings) | The person's name |
 | `shell` | Opens a terminal with the `ros2` command | None |
 
 If several drones share a network, give each one its own number so their pictures don't mix. Use the same number for `run` and `shell`:
@@ -461,13 +462,8 @@ Use these names in `config.yaml`, `--enable`, `--disable` and `--set`.
 | `gesture_recognition` | Names hand gestures, such as a thumb up | No | Off |
 | `image_recognition` | Names the objects in the picture and puts a box around each | No | Off |
 | `object_tracking` | Follows the objects you choose. Starts `image_recognition` itself | No, but distances need it | Off |
+| `face_recognition` | Names the people you have enrolled | No | Off |
 | `rectify` | Straightens the pictures. Depth and SLAM start it themselves, so you don't need to | Yes | Not listed |
-
-**Planned, not built yet.** The launcher stops with a message if you turn one of these on:
-
-| Feature | What it will do |
-|---|---|
-| `face_recognition` | Recognise faces |
 
 This library doesn't steer the drone.
 
@@ -822,6 +818,64 @@ These go under `features: object_tracking: params:`:
 - `/object_tracking/target` holds one object, or none while the target is out of sight. Your program must then stop following, not repeat the last position.
 - An empty list means nothing was seen. If messages stop completely, the camera or this feature has stopped.
 
+## Face recognition settings
+
+Names the people you have enrolled, and calls everyone else `unknown`. It uses the left camera and doesn't need calibration. It has been tested with photos on a PC only.
+
+**1. Build it in once, then start it:**
+
+```bash
+./docker.sh build --enable face_recognition --enable dashboard
+./docker.sh run --disable depth --enable face_recognition --enable dashboard
+```
+
+If you also use SLAM, add `--enable slam` to the build, because each build replaces the last one.
+
+**2. Enrol a person.** Ask them first. Leave `run` on, and use a second terminal:
+
+```bash
+./docker.sh enroll "<name>"
+```
+
+| `<name>` | Example |
+|---|---|
+| Any name of up to 60 letters, without `/`. Not `unknown` | `"Ana"`, `"Ana María"` |
+
+The person stands within about 1 m of the camera, alone in the picture, and follows the instructions in the terminal. It takes five photos. Run it again with the same name to add more, for example with glasses.
+
+You can also copy your own `.jpg` or `.png` photos into `faces/<name>/` on the Pi. Each must show one clear face. The terminal running `run` says which photos it can't use.
+
+**3. Check it.** On the web page, pick `/face_recognition/image` under **Views**. Enrolled people have a green box with their name. Strangers have an orange one. The number is how alike the face is to the closest enrolled person, from 0 to 1.
+
+**Remove a person** by deleting their folder. It takes effect within a few seconds, without a restart:
+
+```bash
+rm -r "faces/<name>"
+```
+
+These go under `features: face_recognition: params:`. For one run, use `--set face_recognition.<setting>=<value>`:
+
+| `<setting>` | Default | `<value>` | What it does |
+|---|---|---|---|
+| `threshold` | `0.4` | Between 0 and 1 | How alike a face must be to get a name. Raise it if strangers get a name. Lower it a little if enrolled people stay `unknown` |
+| `min_face` | `30` | Pixels, 14 or more | Narrowest face to recognise. Lower it to reach further, with more mistakes and more CPU use |
+| `max_fps` | `5.0` | Above 0 | Most pictures checked per second. Lower it to use less CPU |
+
+**How far away it works** (*calculated*, for a face 15 cm wide): about 2 m at 640 × 480 and 4 m at 1280 × 960. Blur, poor light and faces turned away shorten this.
+
+**Where the photos are kept**
+
+- Only in `faces/` on the Pi. Git ignores that folder and it isn't copied into the Docker image, so the photos don't reach GitHub.
+- The names and the marked picture are sent on your network while this runs. Anyone on the same network can see them.
+- In many places the law limits face recognition. Check the rules before you use it on people who haven't agreed.
+
+**Using the result in your own program**
+
+- `/face_recognition/detections` is a `vision_msgs/Detection2DArray`. For each face, `results[0].hypothesis.class_id` is the name or `unknown`, and `bbox` is where it is, in pixels.
+- `id` stays the same while the camera follows one face.
+- A new face is `unknown` until three looks agree, which takes under a second.
+- **Don't use it as a lock.** A printed photo of a person can pass as them, and it can mistake one person for another. Never let a name alone start a flight or anything else that matters.
+
 ---
 
 # Practise without a camera
@@ -870,6 +924,8 @@ A topic is a named stream of data that any ROS 2 program can read. These are the
 | `/object_tracking/tracks` | The chosen objects in view, each with a number, and a position while depth is on | `object_tracking` |
 | `/object_tracking/target` | The one object being followed. Empty while it is out of sight | `object_tracking` |
 | `/object_tracking/image` | The left picture with the tracks. The target is orange | `object_tracking` |
+| `/face_recognition/detections` | Who is seen, and where in the picture. Empty when no face is seen | `face_recognition` |
+| `/face_recognition/image` | The left picture with the faces marked | `face_recognition` |
 | `/stereo/disparity` | Depth map, as the shift between the two pictures | `depth` |
 | `/stereo/points2` | Depth as 3D points | `depth` |
 | `/rtabmap/odom` | Where the drone is | `slam` |

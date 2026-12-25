@@ -70,7 +70,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [ ] Try both with the real camera on the drone, and record their speed and CPU use on the Pi
 - [x] `gesture_recognition`: name hand gestures, tested with photos (not the Pi)
 - [ ] Try each gesture at 1, 2 and 3 m with the real camera, and record `gesture_recognition`'s speed and CPU use on the Pi
-- [ ] `face_recognition`
+- [x] `face_recognition`: name enrolled people, tested with photos on a PC (not the Pi)
+- [ ] Enrol two people on the Pi, and record how far away they are named, wrong names, speed and CPU use
 
 ## Step 7: processing node
 
