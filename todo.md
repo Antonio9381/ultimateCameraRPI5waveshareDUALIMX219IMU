@@ -68,7 +68,8 @@ Work through the steps in order. Tick a task only after checking it works, on th
 - [x] `image_recognition`: small model with a suitable licence, tested with pictures of a person and a cat (not the Pi)
 - [x] `object_tracking`: follow chosen objects, tested with pictures moved across the view (not the Pi)
 - [ ] Try both with the real camera on the drone, and record their speed and CPU use on the Pi
-- [ ] `gesture_recognition`
+- [x] `gesture_recognition`: name hand gestures, tested with photos (not the Pi)
+- [ ] Try each gesture at 1, 2 and 3 m with the real camera, and record `gesture_recognition`'s speed and CPU use on the Pi
 - [ ] `face_recognition`
 
 ## Step 7: processing node
