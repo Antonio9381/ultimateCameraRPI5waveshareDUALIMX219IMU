@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drone camera</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Drone camera</h1>
+    <p id="camera-name"></p>
+    <p id="connection" role="status" data-state="waiting">Connecting</p>
+  </header>
+
+  <dl id="stats" aria-label="System status"></dl>
+
+  <main>
+    <div class="watch">
+      <section aria-labelledby="views-title">
+        <div class="section-head">
+          <h2 id="views-title">Views</h2>
+          <button type="button" id="add-view">Add view</button>
+        </div>
+        <div id="views"></div>
+        <p id="no-views" class="empty" hidden>No views are open.</p>
+      </section>
+
+      <section aria-labelledby="cloud-title">
+        <div class="section-head">
+          <h2 id="cloud-title">3D view</h2>
+          <div class="cloud-tools">
+            <select id="cloud-source" aria-label="Points to show"></select>
+            <button type="button" id="cloud-reset">Reset view</button>
+          </div>
+        </div>
+        <div class="cloud">
+          <canvas id="cloud" tabindex="0" aria-label="3D points. Drag or use the arrow keys to rotate, plus and minus to zoom."></canvas>
+          <p id="cloud-message" class="picture-message">Waiting for points</p>
+        </div>
+        <p id="cloud-note" class="note">Drag to rotate, scroll to zoom, and hold Shift while dragging to move.</p>
+      </section>
+
+      <section aria-labelledby="position-title">
+        <div class="section-head">
+          <h2 id="position-title">Position and map</h2>
+          <p id="position-status"></p>
+        </div>
+        <p id="no-position" class="empty">No position yet. Turn on SLAM to track the drone and build a map.</p>
+        <div id="position" hidden>
+          <canvas id="map" aria-label="Map from above, with the drone's path"></canvas>
+          <dl id="position-numbers" class="numbers"></dl>
+        </div>
+      </section>
+    </div>
+
+    <div class="control">
+      <section aria-labelledby="features-title">
+        <div class="section-head">
+          <h2 id="features-title">Features</h2>
+          <button type="button" id="show-config" hidden>Keep these settings</button>
+        </div>
+        <p id="view-only" class="note" hidden>View-only: changes are turned off for this drone.</p>
+        <p id="no-launcher" class="empty" hidden>Start the dashboard with run.py to turn features on and off here.</p>
+        <p id="launcher-message" class="message" role="status" hidden></p>
+        <div id="features"></div>
+      </section>
+
+      <section aria-labelledby="params-title">
+        <div class="section-head">
+          <h2 id="params-title">Live settings</h2>
+        </div>
+        <p class="note">These change a running node at once and last until it restarts.</p>
+        <div class="pickers">
+          <label>Node <select id="node"></select></label>
+          <label>Find <input id="param-filter" type="search" placeholder="Setting name"></label>
+        </div>
+        <p id="params-message" class="message" role="status" hidden></p>
+        <div id="params"></div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="config-dialog" aria-labelledby="config-title">
+    <h2 id="config-title">Keep these settings</h2>
+    <p>Changes made here last until run.py stops. To keep them, replace the same parts of your config file with this.</p>
+    <textarea id="config-text" readonly rows="18" spellcheck="false" aria-label="Config text"></textarea>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+
+  <template id="view-template">
+    <figure class="view">
+      <figcaption>
+        <select aria-label="Picture to show"></select>
+        <span class="fps"></span>
+        <button type="button" class="remove" aria-label="Close this view">Close</button>
+      </figcaption>
+      <div class="picture">
+        <img alt="" hidden>
+        <span class="mark" hidden></span>
+        <p class="picture-message">Waiting for a picture</p>
+      </div>
+      <div class="depth-key" hidden>
+        <div class="ramp"><i></i><span class="ticks"></span></div>
+        <p class="distance"></p>
+      </div>
+    </figure>
+  </template>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>

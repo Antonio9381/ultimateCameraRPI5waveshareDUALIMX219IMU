@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>drone_camera_dashboard</name>
+  <version>0.1.0</version>
+  <description>Web page for watching the drone camera system and changing its settings</description>
+  <maintainer email="antonio9381@users.noreply.github.com">Antonio9381</maintainer>
+  <license>TODO: the repository has no licence yet</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <build_depend>libopencv-dev</build_depend>
+  <build_depend>nlohmann-json-dev</build_depend>
+  <depend>libcpp-httplib-dev</depend>
+  <depend>ament_index_cpp</depend>
+  <depend>cv_bridge</depend>
+  <depend>nav_msgs</depend>
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>stereo_msgs</depend>
+  <depend>tf2_ros</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

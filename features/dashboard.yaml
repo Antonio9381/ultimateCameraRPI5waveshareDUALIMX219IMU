@@ -1,0 +1,12 @@
+# Web page for watching the cameras and changing settings: http://<the Pi's address>:8080
+# Anyone on the same network can open it. Set allow_control to false to make it view-only.
+description: Web page to watch and control everything
+packages: [drone_camera_dashboard]
+params:
+  port: 8080
+  max_fps: 10                  # most pictures per second sent for each view
+  allow_control: true
+commands:
+  dashboard: >-
+    ros2 run drone_camera_dashboard dashboard_node --ros-args -p port:={port}
+    -p max_fps:={max_fps} -p allow_control:={allow_control} -p control_dir:={control}
